@@ -1,4 +1,4 @@
-import { blankProject, fromPoints, newShape, type Layer, type Shape, type Style } from './project'
+import { blankProject, fromPoints, newPrefab, newShape, type Layer, type Shape, type Style } from './project'
 import type { Point } from './geometry'
 
 export function bathroomExample() {
@@ -10,7 +10,6 @@ export function bathroomExample() {
   const annotations = layer('measurements').objects
   const movement = layer('movement').objects
   const fixture: Partial<Style> = { fill: '#eaf0e9', stroke: '#4e6358', strokeWidth: 1 }
-  const accent: Partial<Style> = { fill: '#d4e0d7', stroke: '#607b6b', strokeWidth: 1 }
   function rect(name: string, x: number, y: number, w: number, h: number, style = fixture) {
     return newShape('rectangle', { x, y, w, h }, style, { name })
   }
@@ -38,19 +37,13 @@ export function bathroomExample() {
     ['South wall, west', { x: -4, y: 264 }, { x: 154, y: 264 }],
     ['South wall, east', { x: 230, y: 264 }, { x: 254, y: 264 }],
   ] as const) construction.push(line(name, [a, b], { stroke: '#37423b', strokeWidth: 8 }, 'wall'))
-  construction.push(line('Door leaf', [{ x: 230, y: 266 }, { x: 230, y: 190 }], { stroke: '#6a5844', strokeWidth: 2 }))
-  const openingArc = Array.from({ length: 13 }, (_, i) => {
-    const angle = Math.PI + i * Math.PI / 24
-    return { x: 230 + 76 * Math.cos(angle), y: 266 + 76 * Math.sin(angle) }
+  construction.push({
+    ...newPrefab('door', { x: 154, y: 260 }), w: 76, h: 8,
+    stroke: '#6a5844', strokeWidth: 1.2, prefab: { type: 'door', hinge: 'right', swing: 'above', angle: 90 },
   })
-  construction.push(line('Door swing', openingArc, { stroke: '#927e66', strokeWidth: 0.7 }))
   furniture.push(
-    rect('Shower enclosure', 4, 4, 96, 96, { fill: 'none', stroke: '#647e6e', strokeWidth: 1.5 }),
-    ellipse('Shower drain', 45, 47, 10, 10, { fill: '#9fb4a5', stroke: '#5e7665', strokeWidth: 0.7 }),
-    ellipse('Shower head', 12, 15, 9, 9, accent),
-    rect('Vanity', 172.5, 12, 73.5, 42, accent),
-    ellipse('Vanity basin', 186, 19, 46, 27, { fill: '#f7f8f0', stroke: '#5e7665', strokeWidth: 0.7 }),
-    ellipse('Basin drain', 207, 30, 3, 3, { fill: '#789184', stroke: 'none', strokeWidth: 0 }),
+    { ...newPrefab('shower', { x: 4, y: 4 }), w: 96, h: 96, stroke: '#647e6e' },
+    { ...newPrefab('vanity', { x: 172.5, y: 12 }), w: 73.5, h: 42, stroke: '#607b6b' },
     rect('Toilet cistern', 207, 100, 39, 18, fixture),
     ellipse('Toilet', 208, 113, 37, 55, { fill: '#f3f4eb', stroke: '#526859', strokeWidth: 1 }),
     ellipse('Toilet bowl', 215, 124, 23, 32, { fill: '#dce6dc', stroke: '#81958a', strokeWidth: 0.7 }),

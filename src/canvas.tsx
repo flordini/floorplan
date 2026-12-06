@@ -52,7 +52,7 @@ function Rulers({ view, size, cursor }: { view: View; size: Size; cursor: Point 
 const drawBox = (box: Box, className: string) => <rect x={box.x} y={box.y} width={box.w} height={box.h} className={className} vectorEffect="non-scaling-stroke" />
 export function Canvas(p: {
   svg: RefObject<SVGSVGElement | null>; host: RefObject<HTMLDivElement | null>
-  project: Project; size: Size; view: View; tool: Tool; panning: boolean
+  project: Project; size: Size; view: View; tool: Tool; panning: boolean; placingPrefab?: boolean
   selected: Shape[]; proposal?: ProposedChange[]; draft?: Shape; range?: Box; marquee?: Box; polygon: Point[]; cursor: Point | null
   onDown: PointerEventHandler<SVGSVGElement>; onMove: PointerEventHandler<SVGSVGElement>
   onUp: PointerEventHandler<SVGSVGElement>; onCancel: PointerEventHandler<SVGSVGElement>
@@ -66,7 +66,7 @@ export function Canvas(p: {
   const grid = project.grid
   const fine = grid * view.scale >= 5
   const major = grid * (fine ? 5 : Math.max(5, Math.ceil(28 / (grid * view.scale) / 5) * 5))
-  return <div ref={p.host} className={`canvas-host tool-${p.panning ? 'panning' : p.tool}`}>
+  return <div ref={p.host} className={`canvas-host tool-${p.panning ? 'panning' : p.placingPrefab ? 'prefab' : p.tool}`}>
     <svg ref={p.svg} className="canvas" aria-label="Drawing canvas" data-testid="canvas" onPointerDown={p.onDown}
       onPointerMove={p.onMove} onPointerUp={p.onUp} onPointerCancel={p.onCancel}
       onPointerLeave={p.onLeave} onDoubleClick={p.onDouble} onContextMenu={e => e.preventDefault()}>

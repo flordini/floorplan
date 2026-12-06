@@ -278,3 +278,18 @@ dialog input { padding: 6px; }
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+.prefab-trigger[aria-expanded="true"] { background: var(--hover); }
+.tool-prefab, .tool-prefab [data-shape] { cursor: crosshair; }
+.prefab-select select {
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--input);
+  color: var(--strong);
+}
+@media (max-width: 670px) {
+  .prefab-trigger span, .prefab-trigger svg:last-child { display: none; }
+}

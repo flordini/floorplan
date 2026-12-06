@@ -1,12 +1,13 @@
 import { bounds, center, corners, intersection, rotate, subtract, type Box, type Point } from './geometry'
+import { doorSwingPoints, prefabDefaults, prefabNames, validPrefab, type PrefabSettings, type PrefabType } from './prefab-model'
 
 export const grids = [1, 5, 10, 20, 50] as const
-export const kinds = ['rectangle', 'ellipse', 'line', 'polygon', 'wall', 'text', 'measure', 'image'] as const
+export const kinds = ['rectangle', 'ellipse', 'line', 'polygon', 'wall', 'text', 'measure', 'image', 'prefab'] as const
 export type Kind = typeof kinds[number]
 export type Style = { fill: string; stroke: string; strokeWidth: number; opacity: number }
 export type Shape = Box & Style & {
   id: string; kind: Kind; name: string; rotation: number; locked: boolean
-  points?: Point[]; text?: string; fontSize?: number; src?: string; group?: string
+  points?: Point[]; text?: string; fontSize?: number; src?: string; group?: string; prefab?: PrefabSettings
 }
 export type Paint = Box & { fill: string; border: string; borderWidth: number }
 export type Layer = {
@@ -23,11 +24,15 @@ export const uid = (): string => globalThis.crypto?.randomUUID?.() ?? Math.rando
 export const defaultStyle: Style = { fill: '#d7e5dc', stroke: '#3f5149', strokeWidth: 1, opacity: 1 }
 export const shapeNames: Record<Kind, string> = {
   rectangle: 'Rectangle', ellipse: 'Ellipse', line: 'Line', polygon: 'Polygon',
-  wall: 'Wall', text: 'Text label', measure: 'Dimension', image: 'Reference image',
+  wall: 'Wall', text: 'Text label', measure: 'Dimension', image: 'Reference image', prefab: 'Prefab',
 }
 export const newShape = (kind: Kind, box: Box, style: Partial<Style> = {}, extra: Partial<Shape> = {}): Shape => ({
   ...box, ...defaultStyle, ...style, id: uid(), kind, name: shapeNames[kind], rotation: 0, locked: false, ...extra,
 })
+export function newPrefab(type: PrefabType, origin: Point): Shape {
+  const { w, h, fill, settings } = prefabDefaults(type)
+  return newShape('prefab', { ...origin, w, h }, { fill }, { name: prefabNames[type], prefab: settings })
+}
 export function fromPoints(kind: Kind, points: Point[], style: Partial<Style>, extra?: Partial<Shape>) {
   const box = bounds(points)
   return newShape(kind, box, style, {
@@ -75,7 +80,9 @@ export const projectBounds = (project: Project): Box | undefined => {
   const points = project.layers.filter(layer => layer.visible).flatMap(layer => [
     ...layer.paint.flatMap(corners),
     ...layer.objects.flatMap(shape => {
-      const box = shapeBounds(shape)
+      const box = shape.prefab?.type === 'door'
+        ? bounds([...corners(shapeBounds(shape)), ...doorSwingPoints(shape, shape.prefab)])
+        : shapeBounds(shape)
       const padding = shape.kind === 'measure' ? 12 : shape.strokeWidth / 2
       return corners({ x: box.x - padding, y: box.y - padding, w: box.w + 2 * padding, h: box.h + 2 * padding })
     }),
@@ -122,7 +129,10 @@ export function parseProject(raw: string): Project {
     (!['line', 'wall', 'measure', 'polygon'].some(kind => kind === shape.kind) ||
       Array.isArray(shape.points) && shape.points.length >= (shape.kind === 'polygon' ? 3 : 2)) &&
     (shape.text === undefined || str(shape.text)) && (shape.fontSize === undefined || positive(shape.fontSize)) &&
-    (shape.kind !== 'image' || imageSource(shape.src))
+    (shape.kind !== 'image' || imageSource(shape.src)) &&
+    (shape.kind === 'prefab'
+      ? validPrefab(shape.prefab) && positive(shape.w) && shape.w > 0 && positive(shape.h) && shape.h > 0
+      : shape.prefab === undefined)
   const validPaint = (paint: unknown) => object(paint) && box(paint) && color(paint.fill) &&
     color(paint.border) && positive(paint.borderWidth)
   const validLayer = (layer: unknown) => object(layer) && unique(layer.id) && str(layer.name) &&

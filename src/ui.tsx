@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { areaLabel, lengthLabel, polygonArea, round, type Box } from './geometry'
 import { editable, localPoints, shapeNames, type Layer, type Shape, type Style } from './project'
+import { isWallPrefab, prefabNames, type PrefabSettings } from './prefab-model'
 
 export const tools = [
   { id: 'select', name: 'Select', key: 'V', Icon: MousePointer2 },
@@ -86,6 +87,43 @@ export type InspectorProps = {
   onArrange: (action: 'left' | 'right' | 'top' | 'bottom' | 'horizontal' | 'vertical') => void
   onZ: (front: boolean) => void
 }
+function PrefabSelect<T extends string | number>({ label, value, options, disabled, onChange }: {
+  label: string; value: T; options: readonly (readonly [T, string])[]
+  disabled: boolean; onChange: (value: T) => void
+}) {
+  return <label className="number-field prefab-select">{label}
+    <select aria-label={label} value={value} disabled={disabled} onChange={event => {
+      const option = options.find(([key]) => String(key) === event.target.value)
+      if (option) onChange(option[0])
+    }}>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select>
+  </label>
+}
+
+function PrefabFields({ settings, disabled, onChange }: {
+  settings: PrefabSettings; disabled: boolean; onChange: (value: PrefabSettings) => void
+}) {
+  switch (settings.type) {
+    case 'door': return <>
+      <PrefabSelect label="Hinge side" value={settings.hinge} options={[[ 'left', 'Left' ], [ 'right', 'Right' ]]}
+        disabled={disabled} onChange={hinge => onChange({ ...settings, hinge })} />
+      <PrefabSelect label="Swing direction" value={settings.swing} options={[[ 'above', 'Above opening' ], [ 'below', 'Below opening' ]]}
+        disabled={disabled} onChange={swing => onChange({ ...settings, swing })} />
+      <Field label="Swing angle" value={settings.angle} min={0} max={180} suffix="°"
+        disabled={disabled} onCommit={angle => onChange({ ...settings, angle })} />
+    </>
+    case 'window': return <PrefabSelect label="Panes" value={settings.panes} options={[[1, '1'], [2, '2'], [3, '3'], [4, '4']]}
+      disabled={disabled} onChange={panes => onChange({ ...settings, panes })} />
+    case 'vanity': return <PrefabSelect label="Basins" value={settings.basins} options={[[0, 'None'], [1, 'Single'], [2, 'Double']]}
+      disabled={disabled} onChange={basins => onChange({ ...settings, basins })} />
+    case 'shower': return <>
+      <PrefabSelect label="Drain position" value={settings.drain} options={[[ 'center', 'Centered' ], [ 'rear', 'Rear' ]]}
+        disabled={disabled} onChange={drain => onChange({ ...settings, drain })} />
+      <PrefabSelect label="Front screen" value={settings.screen} options={[[ 'left', 'Left' ], [ 'right', 'Right' ], [ 'open', 'Open' ]]}
+        disabled={disabled} onChange={screen => onChange({ ...settings, screen })} />
+    </>
+  }
+}
+
 export function Inspector(p: InspectorProps) {
   const shape = p.selected.length === 1 ? p.selected[0] : undefined
   const disabled = !!shape?.locked
@@ -95,7 +133,7 @@ export function Inspector(p: InspectorProps) {
     shape?.kind === 'rectangle' ? shape.w * shape.h :
       shape?.kind === 'ellipse' ? Math.PI * shape.w * shape.h / 4 : undefined
   return <section className="inspector">
-    <header className="panel-heading"><span>Properties</span>{shape && <span className="subtle">{shapeNames[shape.kind]}</span>}</header>
+    <header className="panel-heading"><span>Properties</span>{shape && <span className="subtle">{shape.prefab ? prefabNames[shape.prefab.type] : shapeNames[shape.kind]}</span>}</header>
     {shape ? <div className="panel-content">
       <div className="object-name"><NameField label="Object name" value={shape.name} disabled={disabled}
         onCommit={name => p.onShape({ name })} />
@@ -105,11 +143,16 @@ export function Inspector(p: InspectorProps) {
       <div className="field-grid">
         <Field label="X position" value={shape.x} suffix="cm" disabled={disabled} onCommit={x => p.onShape({ x })} />
         <Field label="Y position" value={shape.y} suffix="cm" disabled={disabled} onCommit={y => p.onShape({ y })} />
-        <Field label="Width" value={shape.w} min={0} suffix="cm" disabled={disabled} onCommit={w => p.onShape({ w })} />
-        <Field label="Height" value={shape.h} min={0} suffix="cm" disabled={disabled} onCommit={h => p.onShape({ h })} />
+        <Field label={isWallPrefab(shape.prefab) ? 'Opening width' : 'Width'} value={shape.w} min={shape.prefab ? 0.1 : 0} suffix="cm" disabled={disabled} onCommit={w => p.onShape({ w })} />
+        <Field label={shape.prefab ? 'Depth' : 'Height'} value={shape.h} min={shape.prefab ? 0.1 : 0} suffix="cm" disabled={disabled} onCommit={h => p.onShape({ h })} />
         <Field label="Rotation" value={shape.rotation} suffix="°" disabled={disabled} onCommit={rotation => p.onShape({ rotation })} />
         <Field label="Opacity" value={shape.opacity * 100} min={0} max={100} suffix="%" disabled={disabled} onCommit={n => p.onShape({ opacity: n / 100 })} />
       </div>
+      {shape.prefab && <><h3>{prefabNames[shape.prefab.type]} settings</h3>
+        <div className="field-grid">
+          <PrefabFields settings={shape.prefab} disabled={disabled} onChange={prefab => p.onShape({ prefab })} />
+        </div>
+      </>}
       {area !== undefined && <div className="area-line"><span>Area</span><strong>{areaLabel(area)}</strong></div>}
       {shape.kind === 'text' && <>
         <h3>Text</h3><textarea aria-label="Label text" key={shape.id + ':' + shape.text} defaultValue={shape.text}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Added configurable door, window, vanity, and shower prefabs with linked parts and exact circular door swings.
+- Updated the bathroom example to use editable door, vanity, and shower prefabs.
+
 ## 0.1.2
 
 - Added edge midpoint handles for resizing a shape along one axis, with snapping along the shape’s local axis.

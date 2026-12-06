@@ -10,6 +10,10 @@ Brush and eraser operate on the active layer at the current grid interval. Recta
 
 Vector tools include rectangles, ellipses, lines, polygons, walls, labels, and persistent distance dimensions. Vector editing supports exact centimeter values, mouse handles, rotation, nudging, duplication, grouping, locking, within-layer z-order, alignment, and distribution. Edge midpoint handles resize along one local axis and hold the opposite edge fixed. Reference images use proportional corner handles. The inspector reports rectangle, ellipse, and polygon areas. Distance annotations store their endpoints as geometry.
 
+## Prefabs
+
+The Prefabs menu inserts configurable door, window, vanity, and shower objects. A prefab's parts share its translation, dimensions, rotation, layer, and document history. Door leaf and circular swing derive from the opening width, hinge side, swing direction, and angle. Doors and windows fit into a prepared wall gap. Windows support one to four panes, vanities support zero to two basins, and showers expose their drain location and front screen.
+
 ## Layers and files
 
 Six organizational layers start each project. All accept any object or paint. Layers support user-defined names, visibility, locking, opacity, and ordering. Hidden layers remain in portable project data and are omitted from image exports.

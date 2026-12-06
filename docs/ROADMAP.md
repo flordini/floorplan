@@ -4,6 +4,10 @@
 
 Centimeter canvas and rulers, grid and snap settings, cell painting and rectangular ranges, vector tools and dimensions, layer controls, grouping and basic arrangement, reference calibration, project recovery and JSON, image export, two themes, and the bathroom example.
 
+## Implemented in 0.2
+
+Configurable door, window, vanity, and shower prefabs with linked geometry and circular door swings.
+
 ## V1 follow-up
 
 - Test the editor with a real renovation layout and profile large brush strokes, thousands of SVG objects, and embedded reference images.
@@ -21,4 +25,4 @@ Centimeter canvas and rulers, grid and snap settings, cell painting and rectangu
 
 ## Deferred
 
-V2 covers parametric tiling and clipping, reusable and parametric objects, door and drawer visualization, clearances and collision analysis, layout comparison, and spreadsheet import. V3 covers rooms and floors, wall elevations, materials, budgeting, design alternatives, PDF export, and physical print scale. 3D modeling is outside the roadmap.
+V2 covers parametric tiling and clipping, custom reusable object libraries, expanded prefab options, and drawer visualization, clearances and collision analysis, layout comparison, and spreadsheet import. V3 covers rooms and floors, wall elevations, materials, budgeting, design alternatives, PDF export, and physical print scale. 3D modeling is outside the roadmap.

@@ -277,3 +277,59 @@ test('drags shape edge midpoints to resize one dimension at a time', async ({ pa
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   expect((await objects())[0]).toMatchObject({ x: 40, y: 40, w: 100, h: 60 })
 })
+
+test('places an editable door and exports its exact resized swing', async ({ page }) => {
+  await blank(page)
+  await page.getByRole('button', { name: 'Construction', exact: true }).click()
+  await page.getByRole('button', { name: 'Prefabs', exact: true }).click()
+  await page.getByRole('button', { name: 'Door', exact: true }).click()
+  await clickAt(page, 80, 120)
+  const door = page.locator('[data-name="Door"]')
+  const arc = door.locator('[data-door-swing]')
+  await expect(arc).toHaveAttribute('d', 'M 80 0 A 80 80 0 0 1 0 80')
+  await edit(page, 'Opening width', '73.5')
+  await page.getByLabel('Hinge side').selectOption('right')
+  await page.getByLabel('Swing direction').selectOption('above')
+  await edit(page, 'Rotation', '90')
+  await expect(arc).toHaveAttribute('d', 'M 73.5 0 A 73.5 73.5 0 0 1 0 73.5')
+  await expect(door.locator('[data-door-leaf]')).toHaveAttribute('d', 'M 0 0 L 0 73.5')
+  const model = (await project(page)).layers.find(layer => layer.id === 'construction')!.objects[0]
+  expect(model).toMatchObject({ kind: 'prefab', x: 80, y: 115, w: 73.5, h: 10, rotation: 90,
+    prefab: { type: 'door', hinge: 'right', swing: 'above', angle: 90 } })
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect((await project(page)).layers.find(layer => layer.id === 'construction')!.objects[0].rotation).toBe(0)
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await page.reload()
+  await expect(arc).toHaveAttribute('d', 'M 73.5 0 A 73.5 73.5 0 0 1 0 73.5')
+
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const saved = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Vector drawing SVG' }).click()
+  expect(await readFile(await (await saved).path(), 'utf8')).toContain('M 73.5 0 A 73.5 73.5 0 0 1 0 73.5')
+})
+
+test('configures window panes, vanity basins, and shower fittings after placement', async ({ page }) => {
+  await blank(page)
+  const insert = async (name: string, x: number, y: number) => {
+    await page.getByRole('button', { name: 'Prefabs', exact: true }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+    await clickAt(page, x, y)
+  }
+  await insert('Window', 60, 20)
+  await page.getByLabel('Panes', { exact: true }).selectOption('4')
+  await expect(page.locator('[data-name="Window"] [data-prefab-divider]')).toHaveCount(3)
+  await insert('Vanity', 20, 60)
+  await page.getByLabel('Basins', { exact: true }).selectOption('2')
+  await expect(page.locator('[data-name="Vanity"] [data-prefab-basin]')).toHaveCount(2)
+  await edit(page, 'Width', '85.5')
+  await expect(page.locator('[data-name="Vanity"] [data-prefab-basin]')).toHaveCount(2)
+  await insert('Shower', 130, 100)
+  await page.getByLabel('Front screen').selectOption('open')
+  await page.getByLabel('Drain position').selectOption('rear')
+  await expect(page.locator('[data-name="Shower"] [data-prefab-screen]')).toHaveCount(0)
+  const shapes = (await project(page)).layers.find(layer => layer.id === 'furniture')!.objects
+  expect(shapes.map(shape => shape.prefab)).toEqual([
+    { type: 'window', panes: 4 }, { type: 'vanity', basins: 2 }, { type: 'shower', screen: 'open', drain: 'rear' },
+  ])
+})

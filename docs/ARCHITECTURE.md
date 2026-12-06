@@ -18,6 +18,10 @@ Paint pieces are rectangles with independent fill and border styles. Applying a 
 
 `files.ts` validates JSON on open, manages browser storage, embeds raster images, and downloads files. SVG export serializes visible drawing layers with a tight padded view box. PNG export rasterizes that SVG within a 4096-pixel maximum edge. The Vite build generates a service worker cache manifest for its own app shell and assets. Relative asset paths support Pages project URLs and root deployments.
 
+## Prefabs
+
+The version 1 project format adds a `prefab` shape kind with validated, type-specific settings. Existing project files continue to load. Each prefab is a single shape, with a bounding box in centimeters and generated SVG parts. Geometry stays linked through editing, copying, saving, and export. `prefab-model.ts` stores defaults and door geometry. `prefab-drawing.tsx` renders the parts, using an SVG circular arc for door swings. Fit and export include the swing extrema beyond the door frame.
+
 ## Assistant proposals
 
 `proposal.ts` implements an independent versioned import format for geometry edits. It checks each object ID, lock and visibility, and the previously exported geometry before constructing a proposed project through the existing document edit operation. The original project schema is unchanged. Preview state lives outside document history and storage. Apply records the batch against its reviewed base as a single history entry.

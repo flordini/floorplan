@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import {
-  ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, CloudOff, Download, Eye, EyeOff,
+  ArrowDown, ArrowUp, Bath, Boxes, Check, ChevronDown, ChevronRight, CloudOff, DoorOpen, Download, Eye, EyeOff,
   FilePlus2, FolderOpen, Grid2X2, ImagePlus, Keyboard, Layers, LockKeyhole, Magnet, Maximize,
-  Minus, Moon, Plus, Redo2, Save, Sun, Trash2, Undo2, UnlockKeyhole, Workflow, X,
+  Minus, Moon, PanelsTopLeft, Plus, Redo2, Save, ShowerHead, Sun, Trash2, Undo2, UnlockKeyhole, Workflow, X,
 } from 'lucide-react'
 import { Canvas, centeredView, worldAt, type Size, type View } from './canvas'
 import { arrange, changeZ, cloneShapes, moveShapes, resizeShape, selectionBounds, type Handle } from './commands'
@@ -14,9 +14,10 @@ import {
 } from './geometry'
 import {
   blankProject, defaultStyle, editShapes, editable, extractPaint, fromPoints, grids, makeLayer,
-  newShape, paintAt, parseProject, projectBounds, putPaint, record, redo, shapeBounds, startHistory,
+  newPrefab, newShape, paintAt, parseProject, projectBounds, putPaint, record, redo, shapeBounds, startHistory,
   undo, updateLayer, uid, type Kind, type Paint, type Project, type Shape, type Style,
 } from './project'
+import { isWallPrefab, prefabNames, prefabTypes, type PrefabType } from './prefab-model'
 import { reviewProposal, type ProposalReview } from './proposal'
 import { ProposalInput, ProposalPanel } from './proposal-ui'
 import { Field, IconButton, Inspector, NameField, tools, type Tool } from './ui'
@@ -32,6 +33,7 @@ type Gesture =
   | { type: 'cells'; start: Point; original: Project; range: CellSelection; pieces: Paint[] }
 
 const fallbackBox = { x: 0, y: 0, w: 250, h: 260 }
+const prefabIcons = { door: DoorOpen, window: PanelsTopLeft, vanity: Bath, shower: ShowerHead }
 const allowedDraw = ['rectangle', 'ellipse', 'wall', 'line', 'measure']
 const arrow: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
@@ -76,6 +78,7 @@ export default function App() {
     initial.project.layers.find(layer => layer.id === 'furniture' && editable(layer))?.id
       ?? initial.project.layers.find(editable)?.id ?? initial.project.layers[0].id)
   const active = project.layers.find(layer => layer.id === activeId) ?? project.layers[0]
+  const [placingPrefab, setPlacingPrefab] = useState<Shape>()
   const [tool, setTool] = useState<Tool>('select')
   const [styles, setStyles] = useState<Partial<Record<Tool, Style>>>({})
   const [paintBorder, setPaintBorder] = useState(false)
@@ -91,7 +94,7 @@ export default function App() {
   const [polygon, setPolygon] = useState<Point[]>([])
   const [space, setSpace] = useState(false)
   const [panning, setPanning] = useState(false)
-  const [menu, setMenu] = useState<'project' | 'export' | 'help'>()
+  const [menu, setMenu] = useState<'project' | 'export' | 'help' | 'prefabs'>()
   const [showLayers, setShowLayers] = useState(true)
   const [calibrate, setCalibrate] = useState<string>()
   const [calibration, setCalibration] = useState<{ id: string; measured: number; start: Point }>()
@@ -128,7 +131,8 @@ export default function App() {
   function updatePreview(next?: Project) { previewRef.current = next; setPreview(next) }
   function clearSelection() { setSelection([]); setRange(undefined) }
   function chooseTool(next: Tool) {
-    if (next === tool) return
+    if (next === tool && !placingPrefab) return
+    setPlacingPrefab(undefined)
     setTool(next); setPolygon([]); setDraft(undefined); setCalibrate(undefined)
     if (next !== 'select') setSelection([])
     if (next !== 'range') setRange(undefined)
@@ -200,6 +204,7 @@ export default function App() {
   function selectLayer(id: string) { setActive(id); setRange(undefined); setSelection([]) }
   function replace(next: Project) {
     commit(next)
+    setPlacingPrefab(undefined); setDraft(undefined)
     setActive(next.layers.find(layer => layer.id === 'furniture')?.id ?? next.layers[0].id)
     clearSelection(); setTool('select'); setPolygon([]); setCalibrate(undefined); fit(next)
   }
@@ -226,7 +231,18 @@ export default function App() {
       setNotice('Select a visible, unlocked layer first.'); return
     }
     commit(updateLayer(project, layer, l => ({ ...l, objects: [...l.objects, ...shapes] })))
-    if (select) { setSelection(shapes.map(s => s.id)); setRange(undefined); setTool('select') }
+    if (select) {
+      setSelection(shapes.map(s => s.id)); setRange(undefined); setTool('select')
+      setPlacingPrefab(undefined); setDraft(undefined)
+    }
+  }
+  function choosePrefab(type: PrefabType) {
+    cancel()
+    setTool('select')
+    setPlacingPrefab(newPrefab(type, { x: 0, y: 0 }))
+  }
+  function positionPrefab(shape: Shape, point: Point): Shape {
+    return { ...shape, x: point.x, y: isWallPrefab(shape.prefab) ? round(point.y - shape.h / 2) : point.y }
   }
   const paintStyle = { fill: brushStyle.fill, border: brushStyle.stroke, borderWidth: paintBorder ? brushStyle.strokeWidth : 0 }
   function updateCells(action: 'fill' | 'erase' | 'convert') {
@@ -305,7 +321,7 @@ export default function App() {
   function cancel() {
     gesture.current = undefined
     updatePreview(); setDraft(undefined); setMarquee(undefined); setPanning(false)
-    setPolygon([]); setCalibrate(undefined); setMenu(undefined); clearSelection()
+    setPolygon([]); setCalibrate(undefined); setPlacingPrefab(undefined); setMenu(undefined); clearSelection()
   }
   function previewProposal() {
     try {
@@ -436,6 +452,11 @@ export default function App() {
     }
     if (screen.x <= 25 || screen.y <= 25) return
     if (calibrate) { capture({ type: 'calibrate', start: raw }); return }
+    if (placingPrefab) {
+      if (!editable(active)) { setNotice('Select a visible, unlocked layer first.'); return }
+      addShapes([positionPrefab(placingPrefab, point)])
+      return
+    }
     if (tool === 'select') {
       const target = event.target
       const handle = target instanceof Element ? target.getAttribute('data-handle') : null
@@ -497,7 +518,13 @@ export default function App() {
     const { screen, raw, point } = pointer(event)
     setCursor(screen)
     const g = gesture.current
-    if (!g) return
+    if (!g) {
+      if (placingPrefab) {
+        setDraft(screen.x > 25 && screen.y > 25 && editable(active)
+          ? { ...positionPrefab(placingPrefab, point), opacity: 0.65 } : undefined)
+      }
+      return
+    }
     if (g.type === 'pan') {
       const delta = offset(g.screen, screen)
       setView({ ...g.original, ...moved(g.original, delta) }); return
@@ -624,8 +651,10 @@ export default function App() {
   const coordinate = cursor ? worldAt(cursor, view) : null
   const selectedBox = selected.length === 1 ? selected[0] : selected.length ? selectionBounds(selected) : undefined
   const dimension = draft ?? selectedBox ?? liveRange?.box
-  const toolName = tools.find(t => t.id === tool)?.name
-  const hint = calibrate ? 'Drag between two known points on the reference image.' :
+  const toolName = placingPrefab ? `Place ${placingPrefab.name.toLowerCase()}` : tools.find(t => t.id === tool)?.name
+  const hint = placingPrefab ? (isWallPrefab(placingPrefab.prefab)
+    ? 'Click at the opening’s left jamb, on the wall centerline. Esc cancels.'
+    : 'Click to place the top-left corner. Esc cancels.') : calibrate ? 'Drag between two known points on the reference image.' :
     tool === 'polygon' ? 'Click vertices. Click the first point or press Enter to close.' :
       tool === 'range' ? 'Drag to select cells. Drag inside the selection to move it.' :
         tool === 'select' ? 'Space + drag to pan · Scroll to zoom' : 'Hold Alt to bypass snapping · Shift to constrain'
@@ -656,6 +685,18 @@ export default function App() {
       </span>
       <div className="top-spacer" />
       <div className="top-actions">
+        <div className="menu-anchor">
+          <button className="top-button prefab-trigger" aria-label="Prefabs" aria-expanded={menu === 'prefabs'}
+            onClick={() => toggleMenu('prefabs')}><Boxes size={16} /><span>Prefabs</span><ChevronDown size={13} /></button>
+          {menu === 'prefabs' && <div className="dropdown right-menu">
+            {prefabTypes.map(type => {
+              const Icon = prefabIcons[type]
+              return <button key={type} onClick={() => menuAction(() => choosePrefab(type))}>
+                <Icon size={15} />{prefabNames[type]}
+              </button>
+            })}
+          </div>}
+        </div>
         <IconButton label="Undo" shortcut="Ctrl Z" disabled={!history.past.length} onClick={() => historyStep(false)}><Undo2 size={17} /></IconButton>
         <IconButton label="Redo" shortcut="Ctrl Shift Z" disabled={!history.future.length} onClick={() => historyStep(true)}><Redo2 size={17} /></IconButton>
         <div className="top-divider" />
@@ -712,10 +753,15 @@ export default function App() {
             }}><Maximize size={15} /></IconButton>
           </div>
         </div>
-        <Canvas svg={svg} host={host} project={visibleProject} size={size} view={view} tool={proposal ? 'hand' : tool}
+        <Canvas svg={svg} host={host} project={visibleProject} size={size} view={view} tool={proposal ? 'hand' : tool} placingPrefab={!!placingPrefab}
           panning={panning || space} selected={selected} proposal={proposalReview?.changes} draft={draft} range={liveRange?.box}
           marquee={marquee} polygon={polygon} cursor={cursor} onDown={pointerDown} onMove={pointerMove}
-          onUp={pointerUp} onCancel={pointerCancel} onLeave={() => { if (!gesture.current) setCursor(null) }}
+          onUp={pointerUp} onCancel={pointerCancel} onLeave={() => {
+            if (!gesture.current) {
+              setCursor(null)
+              if (placingPrefab) setDraft(undefined)
+            }
+          }}
           onDouble={() => { if (!proposal && tool === 'polygon') polygonFinish() }} />
         <div className="canvas-bottom-label"><span className="legend-mark" /> {project.showGrid ? project.grid + ' cm grid' : 'Grid hidden'}</div>
         {notice && <div className="toast" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} /></button></div>}

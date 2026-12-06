@@ -1,5 +1,6 @@
 import type { Box } from './geometry'
 import { center, distance, lengthLabel } from './geometry'
+import { PrefabDrawing } from './prefab-drawing'
 import { localPoints, type Project, type Shape } from './project'
 
 export function DrawingObject({ shape: s }: { shape: Shape }) {
@@ -8,6 +9,9 @@ export function DrawingObject({ shape: s }: { shape: Shape }) {
   const points = localPoints(s)
   let drawing
   switch (s.kind) {
+    case 'prefab':
+      drawing = <PrefabDrawing shape={s} />
+      break
     case 'rectangle':
       drawing = <rect x={s.x} y={s.y} width={s.w} height={s.h} {...paint} />
       break

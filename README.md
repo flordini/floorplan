@@ -26,6 +26,14 @@ Scroll to zoom around the cursor, use **Space + drag** to pan, and press **0** t
 
 The current project is recovered from browser storage. **Save project** downloads JSON. **Save as** changes the active title and downloads a named copy. **Export** downloads JSON, SVG, or PNG. JSON retains hidden layers, locks, grid settings, and embedded reference images. SVG and PNG contain visible drawing content.
 
+## Add a door or fixture
+
+Choose **Prefabs** in the top bar and select **Door**, **Window**, **Vanity**, or **Shower**. Click on the canvas to place the object on the active layer. For a door or window, click the opening's left end at the wall centerline. For a vanity or shower, click its top-left corner.
+
+With the object selected, use **Properties** to set exact dimensions and rotation and edit its prefab settings. A door's opening width controls both the leaf length and the radius of the circular swing. Set the hinge side, swing direction, and angle. A window has a configurable number of panes. A vanity supports zero, one, or two basins. A shower has drain and screen options. Each prefab moves, resizes, and rotates as a single object.
+
+Place doors and windows in a gap in the wall. Prefabs draw their own geometry and leave wall segments in place. Open the bathroom example to see a door, vanity, and shower prefab in context.
+
 ## Review changes from an AI assistant
 
 1. Open the project menu and choose **Preview proposed changes**.
