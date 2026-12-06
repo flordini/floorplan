@@ -18,6 +18,10 @@ Paint pieces are rectangles with independent fill and border styles. Applying a 
 
 `files.ts` validates JSON on open, manages browser storage, embeds raster images, and downloads files. SVG export serializes visible drawing layers with a tight padded view box. PNG export rasterizes that SVG within a 4096-pixel maximum edge. The Vite build generates a service worker cache manifest for its own app shell and assets. Relative asset paths support Pages project URLs and root deployments.
 
+## Assistant proposals
+
+`proposal.ts` implements an independent versioned import format for geometry edits. It checks each object ID, lock and visibility, and the previously exported geometry before constructing a proposed project through the existing document edit operation. The original project schema is unchanged. Preview state lives outside document history and storage. Apply records the batch against its reviewed base as a single history entry.
+
 ## Assumptions and open decisions
 
 - One active plan per origin and browser profile is recovered. Use JSON for backups and multiple plans.

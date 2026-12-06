@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Added a local review workflow for assistant-generated object geometry proposals. Review compares current and proposed geometry and commits an accepted batch as one undoable edit.
+- Moved the independent snap increment beside the magnet in the canvas toolbar and added browser coverage for fractional snapping with a different display grid.
+
 ## 0.1.0
 
 - Added a metric canvas with rulers, independent grid and snapping, layer editing, and theme controls.

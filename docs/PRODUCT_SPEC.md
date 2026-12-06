@@ -4,7 +4,7 @@ Floorplan Studio combines spreadsheet paint, freely positioned vector shapes, an
 
 ## Canvas and tools
 
-The workspace has horizontal and vertical rulers, a draw toolbar, layer controls, a contextual inspector, and a status bar. The world expands through panning and supports negative coordinates. View options include light and dark interface themes, zoom at the pointer, fit to visible content, grid visibility, and snapping. Grid intervals are 1, 5, 10, 20, and 50 cm. Snapping uses its own editable centimeter increment.
+The workspace has horizontal and vertical rulers, a draw toolbar, layer controls, a contextual inspector, and a status bar. The world expands through panning and supports negative coordinates. View options include light and dark interface themes, zoom at the pointer, fit to visible content, grid visibility, and snapping. Grid intervals are 1, 5, 10, 20, and 50 cm. Snapping uses its own editable centimeter increment beside the magnet in the canvas toolbar, including fractional values such as 2.5 cm.
 
 Brush and eraser operate on the active layer at the current grid interval. Rectangular ranges support style application, deletion, movement, clipboard commands, and conversion into rectangle objects. Changing the display grid preserves existing paint bounds.
 
@@ -15,6 +15,10 @@ Vector tools include rectangles, ellipses, lines, polygons, walls, labels, and p
 Six organizational layers start each project. All accept any object or paint. Layers support user-defined names, visibility, locking, opacity, and ordering. Hidden layers remain in portable project data and are omitted from image exports.
 
 Reference images embed in the project and can be moved, resized, faded, locked, or scaled against a two-point measured distance. The app auto-saves one active project, supports undo and redo for document edits, and opens or saves versioned JSON files. Export supports SVG and PNG.
+
+## Assistant proposals
+
+Users can export project JSON for an assistant and preview a geometry proposal returned as JSON. The proposal identifies existing objects by ID and records their expected geometry. The editor checks the full batch, highlights current and proposed bounds, and lists the changes before the user applies or discards them. Applying a batch is one undoable action.
 
 ## Initial layout and acceptance
 

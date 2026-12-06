@@ -3,6 +3,7 @@ import { boxBetween, center, corners, lengthLabel, type Box, type Point } from '
 import { resizeHandles } from './commands'
 import { DrawingLayers, DrawingObject } from './drawing'
 import type { Project, Shape } from './project'
+import type { ProposedChange } from './proposal'
 import type { Tool } from './ui'
 
 export type View = { x: number; y: number; scale: number }
@@ -51,7 +52,7 @@ const drawBox = (box: Box, className: string) => <rect x={box.x} y={box.y} width
 export function Canvas(p: {
   svg: RefObject<SVGSVGElement | null>; host: RefObject<HTMLDivElement | null>
   project: Project; size: Size; view: View; tool: Tool; panning: boolean
-  selected: Shape[]; draft?: Shape; range?: Box; marquee?: Box; polygon: Point[]; cursor: Point | null
+  selected: Shape[]; proposal?: ProposedChange[]; draft?: Shape; range?: Box; marquee?: Box; polygon: Point[]; cursor: Point | null
   onDown: PointerEventHandler<SVGSVGElement>; onMove: PointerEventHandler<SVGSVGElement>
   onUp: PointerEventHandler<SVGSVGElement>; onCancel: PointerEventHandler<SVGSVGElement>
   onLeave: PointerEventHandler<SVGSVGElement>; onDouble: () => void
@@ -85,6 +86,20 @@ export function Canvas(p: {
             vectorEffect="non-scaling-stroke" />
         </g>}
         <DrawingLayers project={project} onShape />
+        {p.proposal && <g pointerEvents="none" aria-hidden="true">
+          {p.proposal.map(({ before, after }) => <g key={before.id}>
+            {([['current', before], ['proposed', after]] as const).map(([state, shape]) => {
+              const pivot = center(shape)
+              const min = 4 / view.scale
+              const w = Math.max(shape.w, min), h = Math.max(shape.h, min)
+              const frame = { x: pivot.x - w / 2, y: pivot.y - h / 2, w, h }
+              return <g key={state} data-proposal-outline={state}
+                transform={`rotate(${shape.rotation} ${pivot.x} ${pivot.y})`}>
+                {drawBox(frame, 'proposal-outline ' + state)}
+              </g>
+            })}
+          </g>)}
+        </g>}
         {p.range && drawBox(p.range, 'cell-selection')}
         {p.marquee && drawBox(p.marquee, 'marquee')}
         {p.draft && <g pointerEvents="none"><DrawingObject shape={p.draft} /></g>}

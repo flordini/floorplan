@@ -184,3 +184,79 @@ test('reloads the production app offline under the Pages project path', async ({
   await page.getByLabel('Grid resolution').selectOption('20')
   await expect(page.getByLabel('Grid resolution')).toHaveValue('20')
 })
+
+test('reviews a proposal file and commits only an accepted batch', async ({ page }) => {
+  const base = await project(page)
+  const furniture = base.layers.find(layer => layer.id === 'furniture')!
+  const [vanity, storage] = ['Vanity', 'Tall storage'].map(name => furniture.objects.find(object => object.name === name)!)
+  const edit = ({ id: objectId, x, y, w, h, rotation }: typeof vanity, set: Record<string, number>) =>
+    ({ objectId, expected: { x, y, w, h, rotation }, set })
+  const proposal = JSON.stringify({
+    format: 'floorplan-proposal', version: 1, edits: [
+      edit(vanity, { x: 168.25, rotation: 15 }),
+      edit(storage, { y: 172.5 }),
+    ],
+  })
+  const open = async () => {
+    await page.getByRole('button', { name: 'Project menu' }).click()
+    await page.getByRole('button', { name: 'Preview proposed changes' }).click()
+  }
+  const input = page.getByRole('textbox', { name: 'Proposal JSON' })
+  const preview = page.getByRole('button', { name: 'Preview changes', exact: true })
+  const panel = page.getByRole('region', { name: 'Proposed changes' })
+
+  await open()
+  await input.fill(JSON.stringify(base))
+  await preview.click()
+  await expect(page.getByRole('alert')).toContainText('floorplan-proposal version 1')
+  await page.getByLabel('Proposal file').setInputFiles({
+    name: 'layout-option.json', mimeType: 'application/json', buffer: Buffer.from(proposal),
+  })
+  await expect(input).toHaveValue(proposal)
+  await preview.click()
+  await expect(panel).toContainText('Vanity')
+  await expect(panel).toContainText('172.5 → 168.25 cm')
+  await expect(page.locator('[data-proposal-outline="current"]')).toHaveCount(2)
+  await expect(page.locator('[data-proposal-outline="proposed"]')).toHaveCount(2)
+  await page.keyboard.press('Delete')
+  expect(await project(page)).toEqual(base)
+
+  await panel.getByRole('button', { name: 'Edit proposal' }).click()
+  await expect(input).toHaveValue(proposal)
+  await preview.click()
+  await panel.getByRole('button', { name: 'Discard' }).click()
+  await expect(panel).toHaveCount(0)
+  expect(await project(page)).toEqual(base)
+
+  await open()
+  await input.fill(proposal)
+  await preview.click()
+  await panel.getByRole('button', { name: 'Apply 2 changes' }).click()
+  const next = await project(page)
+  const objects = next.layers.find(layer => layer.id === 'furniture')!.objects
+  expect(objects.find(object => object.id === vanity.id)).toMatchObject({ x: 168.25, rotation: 15, w: 73.5 })
+  expect(objects.find(object => object.id === storage.id)).toMatchObject({ y: 172.5 })
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect(await project(page)).toEqual(base)
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  expect(await project(page)).toEqual(next)
+})
+
+test('sets a fractional snap increment independently of the display grid', async ({ page }) => {
+  await blank(page)
+  const setting = page.getByRole('button', { name: 'Set snap increment' })
+  await setting.click()
+  await page.getByLabel('Snap increment (cm)').fill('2.5')
+  await page.getByRole('button', { name: 'Set increment', exact: true }).click()
+  await expect(setting).toHaveText('2.5 cm')
+  await expect(page.getByLabel('Grid resolution')).toHaveValue('10')
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  await drag(page, 12.4, 17.4, 28, 32.35)
+  const shapes = (await project(page)).layers.find(layer => layer.id === 'furniture')!.objects
+  expect(shapes[0]).toMatchObject({ x: 12.5, y: 17.5, w: 15, h: 15 })
+  await page.getByLabel('Grid resolution').selectOption('20')
+  await expect(setting).toHaveText('2.5 cm')
+  await page.reload()
+  await expect(setting).toHaveText('2.5 cm')
+  await expect(page.getByLabel('Grid resolution')).toHaveValue('20')
+})

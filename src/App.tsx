@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Poin
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, CloudOff, Download, Eye, EyeOff,
   FilePlus2, FolderOpen, Grid2X2, ImagePlus, Keyboard, Layers, LockKeyhole, Magnet, Maximize,
-  Minus, Moon, Plus, Redo2, Save, Sun, Trash2, Undo2, UnlockKeyhole, X,
+  Minus, Moon, Plus, Redo2, Save, Sun, Trash2, Undo2, UnlockKeyhole, Workflow, X,
 } from 'lucide-react'
 import { Canvas, centeredView, worldAt, type Size, type View } from './canvas'
 import { arrange, changeZ, cloneShapes, moveShapes, resizeShape, selectionBounds, type Handle } from './commands'
@@ -10,13 +10,15 @@ import { exportSvg } from './drawing'
 import { bathroomExample } from './example'
 import { download, fileName, importImage, persist, recover, saveJson, savePng } from './files'
 import {
-  boxBetween, cellRange, center, clamp, contains, distance, lengthLabel, round, snap, strokeCells, type Box, type Point,
+  bounds, boxBetween, cellRange, center, clamp, contains, corners, distance, lengthLabel, round, snap, strokeCells, type Box, type Point,
 } from './geometry'
 import {
   blankProject, defaultStyle, editShapes, editable, extractPaint, fromPoints, grids, makeLayer,
   newShape, paintAt, parseProject, projectBounds, putPaint, record, redo, shapeBounds, startHistory,
   undo, updateLayer, uid, type Kind, type Paint, type Project, type Shape, type Style,
 } from './project'
+import { reviewProposal, type ProposalReview } from './proposal'
+import { ProposalInput, ProposalPanel } from './proposal-ui'
 import { Field, IconButton, Inspector, NameField, tools, type Tool } from './ui'
 
 type CellSelection = { layer: string; box: Box }
@@ -98,6 +100,11 @@ export default function App() {
   const [saveName, setSaveName] = useState('')
   const [layerDelete, setLayerDelete] = useState<string>()
   const [openConfirm, setOpenConfirm] = useState<'new' | 'sample'>()
+  const [snapDraft, setSnapDraft] = useState<string>()
+  const [proposalOpen, setProposalOpen] = useState(false)
+  const [proposalText, setProposalText] = useState('')
+  const [proposalError, setProposalError] = useState('')
+  const [proposal, setProposal] = useState<{ base: Project; review: ProposalReview; area: Box; previousView: View }>()
   const gesture = useRef<Gesture | undefined>(undefined)
   const previewRef = useRef<Project | undefined>(undefined)
   const clipboard = useRef<Clipboard | undefined>(undefined)
@@ -107,7 +114,9 @@ export default function App() {
   const jsonInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLElement>(null)
-  const visibleProject = preview ?? project
+  const proposalStale = !!proposal && proposal.base !== project
+  const proposalReview = proposalStale ? undefined : proposal?.review
+  const visibleProject = proposalReview?.proposed ?? preview ?? project
   const selected = visibleProject.layers.filter(editable).flatMap(layer => layer.objects.filter(s => selection.includes(s.id)))
   const selectedUnlocked = selected.filter(s => !s.locked)
   const liveRange = range && editable(project.layers.find(layer => layer.id === range.layer)) ? range : undefined
@@ -298,6 +307,34 @@ export default function App() {
     updatePreview(); setDraft(undefined); setMarquee(undefined); setPanning(false)
     setPolygon([]); setCalibrate(undefined); setMenu(undefined); clearSelection()
   }
+  function previewProposal() {
+    try {
+      const review = reviewProposal(project, proposalText)
+      const area = bounds([projectBounds(project), projectBounds(review.proposed)]
+        .flatMap(box => box ? corners(box) : []))
+      cancel()
+      setView(centeredView(area, size))
+      setProposal({ base: project, review, area, previousView: view })
+      setProposalError('')
+      setProposalOpen(false)
+    } catch (error) {
+      setProposalError((error as Error).message)
+    }
+  }
+  function endProposal(action: 'edit' | 'apply' | 'discard') {
+    if (proposal && action !== 'apply') setView(proposal.previousView)
+    cancel()
+    setProposal(undefined)
+    setProposalOpen(action === 'edit')
+    if (action !== 'edit') setProposalText('')
+  }
+  function applyProposal() {
+    if (!proposal || proposalStale) return
+    const { base, review } = proposal
+    setHistory(h => h.present === base ? record(h, review.proposed) : h)
+    endProposal('apply')
+    setNotice('Proposed changes applied. Undo reverts the entire proposal.')
+  }
   function historyStep(forward: boolean) {
     cancel()
     setHistory(forward ? redo : undo)
@@ -306,7 +343,11 @@ export default function App() {
     const target = event.target
     if (target instanceof HTMLElement && (target.matches('input, textarea, select') ||
       target.isContentEditable || target.closest('[role=dialog]'))) return
-    if (calibration || saveAs || layerDelete || openConfirm) return
+    if (snapDraft !== undefined || proposalOpen || calibration || saveAs || layerDelete || openConfirm) return
+    if (proposal) {
+      if (event.key === 'Escape') endProposal('discard')
+      return
+    }
     const key = event.key.toLowerCase()
     const modified = event.ctrlKey || event.metaKey
     if (modified) {
@@ -389,7 +430,7 @@ export default function App() {
       event.currentTarget.setPointerCapture(event.pointerId)
       gesture.current = next
     }
-    if (event.button === 1 || space || tool === 'hand') {
+    if (event.button === 1 || space || tool === 'hand' || proposal) {
       event.preventDefault()
       setPanning(true); capture({ type: 'pan', screen, original: view }); return
     }
@@ -587,7 +628,7 @@ export default function App() {
   function menuAction(action: () => void) { setMenu(undefined); action() }
   function toggleMenu(which: typeof menu) { setMenu(current => current === which ? undefined : which) }
   return <div className="studio">
-    <header className="topbar" ref={menuRef}>
+    <header className="topbar" ref={menuRef} inert={!!proposal}>
       <div className="brand"><img src="./icon.svg" alt="" /><span>Floorplan Studio</span></div>
       <div className="top-divider" />
       <div className="menu-anchor project-menu">
@@ -599,6 +640,9 @@ export default function App() {
           <button onClick={() => menuAction(() => { saveJson(project); setNotice('Project file downloaded') })}><Save size={15} /> Save project <kbd>Ctrl S</kbd></button>
           <button onClick={() => menuAction(() => { setSaveName(project.name); setSaveAs(true) })}><Save size={15} /> Save as…</button>
           <div className="menu-divider" />
+          <button onClick={() => menuAction(() => { setProposalError(''); setProposalOpen(true) })}>
+            <Workflow size={15} /> Preview proposed changes
+          </button>
           <button onClick={() => menuAction(() => imageInput.current?.click())}><ImagePlus size={15} /> Import reference image</button>
           <button onClick={() => menuAction(() => setOpenConfirm('sample'))}><Grid2X2 size={15} /> Open bathroom example</button>
         </div>}
@@ -637,7 +681,7 @@ export default function App() {
       </div>
     </header>
     <main className="workspace">
-      <nav className="toolbar" aria-label="Drawing tools">
+      <nav className="toolbar" aria-label="Drawing tools" inert={!!proposal}>
         {tools.map((t, i) => <div key={t.id} className={i === 2 || i === 5 || i === 10 ? 'tool-break' : ''}>
           <IconButton label={t.name} shortcut={t.key} active={tool === t.id} onClick={() => chooseTool(t.id)}><t.Icon size={18} /></IconButton>
         </div>)}
@@ -646,25 +690,35 @@ export default function App() {
       </nav>
       <div className="canvas-area">
         <div className="canvas-top">
-          <div className="canvas-title"><Grid2X2 size={15} /><span>Plan view</span></div>
+          <div className="canvas-title"><Grid2X2 size={15} /><span>{proposal ? 'Proposal preview' : 'Plan view'}</span></div>
           <div className="canvas-options">
-            <IconButton label="Show grid" active={project.showGrid} onClick={() => commit({ ...project, showGrid: !project.showGrid })}><Grid2X2 size={15} /></IconButton>
-            <IconButton label="Snap to increment" active={project.snapping} onClick={() => commit({ ...project, snapping: !project.snapping })}><Magnet size={16} /></IconButton>
+            <IconButton label="Show grid" disabled={!!proposal} active={project.showGrid} onClick={() => commit({ ...project, showGrid: !project.showGrid })}><Grid2X2 size={15} /></IconButton>
+            <div className="snap-controls">
+              <IconButton label="Snap to increment" disabled={!!proposal} active={project.snapping}
+                onClick={() => commit({ ...project, snapping: !project.snapping })}><Magnet size={16} /></IconButton>
+              <button type="button" className="small-button snap-value" disabled={!!proposal} aria-label="Set snap increment"
+                aria-haspopup="dialog" onClick={() => setSnapDraft(String(project.snap))}>{project.snap} cm</button>
+            </div>
             <div className="canvas-divider" />
             <IconButton label="Zoom out" onClick={() => zoom(0.8)}><Minus size={15} /></IconButton>
             <IconButton label="Zoom in" onClick={() => zoom(1.25)}><Plus size={15} /></IconButton>
-            <IconButton label="Zoom to fit" shortcut="0" onClick={() => fit()}><Maximize size={15} /></IconButton>
+            <IconButton label="Zoom to fit" shortcut="0" onClick={() => {
+              if (proposalReview && proposal) setView(centeredView(proposal.area, size))
+              else fit()
+            }}><Maximize size={15} /></IconButton>
           </div>
         </div>
-        <Canvas svg={svg} host={host} project={visibleProject} size={size} view={view} tool={tool}
-          panning={panning || space} selected={selected} draft={draft} range={liveRange?.box}
+        <Canvas svg={svg} host={host} project={visibleProject} size={size} view={view} tool={proposal ? 'hand' : tool}
+          panning={panning || space} selected={selected} proposal={proposalReview?.changes} draft={draft} range={liveRange?.box}
           marquee={marquee} polygon={polygon} cursor={cursor} onDown={pointerDown} onMove={pointerMove}
           onUp={pointerUp} onCancel={pointerCancel} onLeave={() => { if (!gesture.current) setCursor(null) }}
-          onDouble={() => { if (tool === 'polygon') polygonFinish() }} />
+          onDouble={() => { if (!proposal && tool === 'polygon') polygonFinish() }} />
         <div className="canvas-bottom-label"><span className="legend-mark" /> {project.showGrid ? project.grid + ' cm grid' : 'Grid hidden'}</div>
         {notice && <div className="toast" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} /></button></div>}
       </div>
-      <aside className="sidebar" aria-label="Editing panels">
+      <aside className="sidebar" aria-label={proposal ? 'Proposal review' : 'Editing panels'}>
+        {proposal ? <ProposalPanel review={proposal.review} stale={proposalStale} onApply={applyProposal}
+          onBack={() => endProposal('edit')} onCancel={() => endProposal('discard')} /> : <>
         <section className="layer-panel">
           <header className="panel-heading">
             <button className="heading-toggle" aria-expanded={showLayers} onClick={() => setShowLayers(!showLayers)}>
@@ -720,20 +774,20 @@ export default function App() {
               commit(arrange(project, selectedUnlocked, action))
             }
           }} onZ={front => commit(changeZ(project, selection, front))} />
+        </>}
       </aside>
     </main>
     <footer className="statusbar">
-      <span className="mode"><span />{calibrate ? 'Image calibration' : toolName}</span>
-      <span className="status-hint">{hint}</span>
+      <span className="mode"><span />{proposal ? 'Proposal review' : calibrate ? 'Image calibration' : toolName}</span>
+      <span className="status-hint">{proposal ? 'Drag to pan · Scroll to zoom' : hint}</span>
       <div className="status-spacer" />
       <span className="coordinates">{coordinate ? `X ${round(coordinate.x).toFixed(1)} · Y ${round(coordinate.y).toFixed(1)} cm` : 'X — · Y — cm'}</span>
       {dimension && <span>{lengthLabel(dimension.w)} × {lengthLabel(dimension.h)}</span>}
       <span className="zoom-readout" aria-label="Zoom level">{Math.round(view.scale / 2 * 100)}%</span>
-      <label className="status-grid"><Grid2X2 size={13} /> <select aria-label="Grid resolution" value={project.grid}
+      <label className="status-grid"><Grid2X2 size={13} /> <select aria-label="Grid resolution" disabled={!!proposal} value={project.grid}
         onChange={e => commit({ ...project, grid: Number(e.target.value) })}>
         {grids.map(g => <option key={g} value={g}>{g} cm</option>)}
       </select></label>
-      <Field label="Snap increment" value={project.snap} min={0.01} suffix="cm" onCommit={n => commit({ ...project, snap: n })} />
     </footer>
     <input ref={jsonInput} type="file" accept="application/json,.json" data-testid="project-file" hidden onChange={e => {
       const file = e.target.files?.[0]; if (file) void openJson(file); e.target.value = ''
@@ -741,6 +795,22 @@ export default function App() {
     <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" data-testid="image-file" hidden onChange={e => {
       const file = e.target.files?.[0]; if (file) void openImage(file); e.target.value = ''
     }} />
+    {snapDraft !== undefined && <Modal title="Set snap increment" close={() => setSnapDraft(undefined)} submit={() => {
+      const snap = Number(snapDraft)
+      if (!Number.isFinite(snap) || snap < 0.0001 || snap > Number.MAX_SAFE_INTEGER) return
+      if (snap !== project.snap) commit({ ...project, snap })
+      setSnapDraft(undefined)
+    }} action="Set increment">
+      <p>Set the spacing for vector drawing and movement. The display grid and cell size use their own setting.</p>
+      <label>Snap increment (cm)<input autoFocus type="number" min="0.0001" max={Number.MAX_SAFE_INTEGER}
+        step="0.0001" required value={snapDraft} onChange={event => setSnapDraft(event.target.value)} /></label>
+    </Modal>}
+    {proposalOpen && <Modal title="Preview proposed changes" close={() => {
+      setProposalOpen(false); setProposalText(''); setProposalError('')
+    }} submit={previewProposal} action="Preview changes">
+      <ProposalInput value={proposalText} error={proposalError} exportProject={() => saveJson(project)}
+        onChange={text => { setProposalText(text); setProposalError('') }} />
+    </Modal>}
     {openConfirm && <Modal title={openConfirm === 'new' ? 'Create a new project' : 'Open the bathroom example'}
       close={() => setOpenConfirm(undefined)} submit={() => { replace(openConfirm === 'new' ? blankProject() : bathroomExample()); setOpenConfirm(undefined) }}
       action={openConfirm === 'new' ? 'Create project' : 'Open example'}>
