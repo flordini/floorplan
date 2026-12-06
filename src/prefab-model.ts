@@ -1,7 +1,9 @@
+import { fixtures, validFixtureId, type FixtureId } from './fixture-catalog'
 import { center, rotate, type Box, type Point } from './geometry'
 
 export const prefabTypes = ['door', 'window', 'vanity', 'shower'] as const
 export type PrefabType = typeof prefabTypes[number]
+export type PrefabKey = PrefabType | FixtureId
 export const prefabNames: Record<PrefabType, string> = {
   door: 'Door', window: 'Window', vanity: 'Vanity', shower: 'Shower',
 }
@@ -9,7 +11,8 @@ export type DoorSettings = { type: 'door'; hinge: 'left' | 'right'; swing: 'abov
 export type PrefabSettings = DoorSettings |
   { type: 'window'; panes: number } |
   { type: 'vanity'; basins: 0 | 1 | 2 } |
-  { type: 'shower'; drain: 'center' | 'rear'; screen: 'left' | 'right' | 'open' }
+  { type: 'shower'; drain: 'center' | 'rear'; screen: 'left' | 'right' | 'open' } |
+  { type: 'fixture'; fixture: FixtureId }
 
 const defaults: Record<PrefabType, { w: number; h: number; fill: string; settings: PrefabSettings }> = {
   door: { w: 80, h: 10, fill: '#f4eee2', settings: { type: 'door', hinge: 'left', swing: 'below', angle: 90 } },
@@ -18,12 +21,22 @@ const defaults: Record<PrefabType, { w: number; h: number; fill: string; setting
   shower: { w: 90, h: 90, fill: 'none', settings: { type: 'shower', drain: 'center', screen: 'left' } },
 }
 
-export function prefabDefaults(type: PrefabType) {
+export function prefabDefaults(type: PrefabKey) {
+  if (validFixtureId(type)) {
+    const { w, h, fill } = fixtures[type]
+    const settings: PrefabSettings = { type: 'fixture', fixture: type }
+    return { w, h, fill, settings, strokeWidth: Math.min(1.1, Math.min(w, h) * 0.032) }
+  }
   const { settings, ...style } = defaults[type]
-  return { ...style, settings: { ...settings } }
+  return { ...style, settings: { ...settings }, strokeWidth: 1 }
 }
+export const prefabLabel = (settings: PrefabSettings) =>
+  settings.type === 'fixture' ? fixtures[settings.fixture].name : prefabNames[settings.type]
 
-export const isWallPrefab = (settings?: PrefabSettings) => settings?.type === 'door' || settings?.type === 'window'
+const wallFixtures: readonly FixtureId[] = ['sliding-door', 'pocket-door', 'louver-window', 'threshold']
+export const isWallPrefab = (settings?: PrefabSettings) =>
+  settings?.type === 'door' || settings?.type === 'window' ||
+  (settings?.type === 'fixture' && wallFixtures.includes(settings.fixture))
 
 export function validPrefab(value: unknown): value is PrefabSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value) || !('type' in value)) return false
@@ -39,6 +52,7 @@ export function validPrefab(value: unknown): value is PrefabSettings {
     case 'shower':
       return (settings.drain === 'center' || settings.drain === 'rear') &&
         (settings.screen === 'left' || settings.screen === 'right' || settings.screen === 'open')
+    case 'fixture': return validFixtureId(settings.fixture)
     default: return false
   }
 }

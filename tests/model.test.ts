@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resizeShape } from '../src/commands'
 import { bathroomExample } from '../src/example'
 import { center, corners, polygonArea, rotate, strokeCells } from '../src/geometry'
-import { blankProject, extractPaint, newShape, paintAt, parseProject, record, redo, startHistory, undo } from '../src/project'
+import { blankProject, extractPaint, fromPoints, localPoints, newShape, newWall, paintAt, parseProject, record, redo, startHistory, undo } from '../src/project'
 
 describe('centimeter geometry', () => {
   it('keeps a rotated object’s opposite corner fixed during resize', () => {
@@ -26,6 +26,33 @@ describe('centimeter geometry', () => {
   it('calculates fractional polygon area and fills the cells between pointer events', () => {
     expect(polygonArea([{ x: 0, y: 0 }, { x: 73.5, y: 0 }, { x: 0, y: 42 }])).toBe(1543.5)
     expect(strokeCells({ x: -5, y: 5 }, { x: 45, y: 5 }, 10).map(c => c.x)).toEqual([-10, 0, 10, 20, 30, 40])
+  })
+})
+
+describe('rectangular walls', () => {
+  it('draws a wall about the specified centerline with a physical thickness', () => {
+    const wall = newWall({ x: 12, y: 10 }, { x: 12, y: 110 }, 18)
+    expect(wall).toMatchObject({ kind: 'wall', x: -38, y: 51, w: 100, h: 18, rotation: 90, strokeWidth: 0 })
+    expect(wall.points).toBeUndefined()
+    const thicker = resizeShape(wall, 's', rotate({ x: 0, y: 4 }, { x: 0, y: 0 }, 90), false)
+    expect(thicker).toMatchObject({ w: 100, h: 22, strokeWidth: 0 })
+  })
+
+  it('converts a rotated legacy wall into a rectangle with the same endpoints, color, and thickness', () => {
+    const project = blankProject()
+    const shape = fromPoints('wall', [{ x: 17, y: 20 }, { x: 77, y: 32 }],
+      { fill: 'none', stroke: '#443322', strokeWidth: 13, opacity: 0.7 }, { name: 'Legacy wall', rotation: 37 })
+    project.layers[2].objects.push(shape)
+    const converted = parseProject(JSON.stringify(project)).layers[2].objects[0]
+    expect(converted).toMatchObject({ id: shape.id, name: shape.name, h: 13, fill: '#443322', strokeWidth: 0, opacity: 0.7 })
+    expect(converted.points).toBeUndefined()
+    const originalEnds = localPoints(shape).map(point => rotate(point, center(shape), shape.rotation))
+    const ends = [converted.x, converted.x + converted.w].map(x =>
+      rotate({ x, y: converted.y + converted.h / 2 }, center(converted), converted.rotation))
+    ends.forEach((point, i) => {
+      expect(point.x).toBeCloseTo(originalEnds[i].x, 3)
+      expect(point.y).toBeCloseTo(originalEnds[i].y, 3)
+    })
   })
 })
 

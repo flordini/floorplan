@@ -1,9 +1,11 @@
+import { FixtureDrawing } from './fixture-drawing'
 import { doorGeometry } from './prefab-model'
 import type { Shape } from './project'
 
 export function PrefabDrawing({ shape }: { shape: Shape }) {
   const { x, y, w, h, fill, stroke, strokeWidth, prefab } = shape
   switch (prefab?.type) {
+    case 'fixture': return <FixtureDrawing shape={shape} fixture={prefab.fixture} />
     case 'door': {
       const { hinge, hand, side, tip } = doorGeometry(shape, prefab)
       const leafWidth = strokeWidth * 1.5

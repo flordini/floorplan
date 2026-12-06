@@ -1,4 +1,4 @@
-import { blankProject, fromPoints, newPrefab, newShape, type Layer, type Shape, type Style } from './project'
+import { blankProject, fromPoints, newPrefab, newShape, newWall, type Layer, type Shape, type Style } from './project'
 import type { Point } from './geometry'
 
 export function bathroomExample() {
@@ -36,7 +36,7 @@ export function bathroomExample() {
     ['East wall', { x: 254, y: 0 }, { x: 254, y: 260 }],
     ['South wall, west', { x: -4, y: 264 }, { x: 154, y: 264 }],
     ['South wall, east', { x: 230, y: 264 }, { x: 254, y: 264 }],
-  ] as const) construction.push(line(name, [a, b], { stroke: '#37423b', strokeWidth: 8 }, 'wall'))
+  ] as const) construction.push(newWall(a, b, 8, {}, name))
   construction.push({
     ...newPrefab('door', { x: 154, y: 260 }), w: 76, h: 8,
     stroke: '#6a5844', strokeWidth: 1.2, prefab: { type: 'door', hinge: 'right', swing: 'above', angle: 90 },

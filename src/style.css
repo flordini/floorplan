@@ -279,7 +279,6 @@ dialog input { padding: 6px; }
   font-variant-numeric: tabular-nums;
 }
 
-.prefab-trigger[aria-expanded="true"] { background: var(--hover); }
 .tool-prefab, .tool-prefab [data-shape] { cursor: crosshair; }
 .prefab-select select {
   width: 100%;
@@ -293,3 +292,29 @@ dialog input { padding: 6px; }
 @media (max-width: 670px) {
   .prefab-trigger span, .prefab-trigger svg:last-child { display: none; }
 }
+
+.prefab-library { width: min(850px, calc(100vw - 26px)); max-width: none; }
+.prefab-library header h2 { font-size: 15px; }
+.catalog-controls {
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 13px;
+  border-bottom: 1px solid var(--border);
+}
+.catalog-search { display: flex; align-items: center; gap: 6px; position: relative; flex: 1 1 205px; }
+.catalog-search svg { position: absolute; left: 8px; color: var(--muted); pointer-events: none; }
+.catalog-search input { padding-left: 29px; }
+.catalog-controls select {
+  border: 1px solid var(--border); border-radius: 4px;
+  background: var(--input); color: var(--strong); padding: 4px 6px;
+}
+.catalog-results { overflow: auto; max-height: min(62vh, 570px); padding: 10px 13px 15px; }
+.catalog-section + .catalog-section { margin-top: 15px; }
+.catalog-section h3 { font-size: 12px; margin: 0 0 7px; }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(117px, 1fr)); gap: 6px; }
+.catalog-card {
+  display: grid; grid-template-rows: 58px minmax(28px, auto) auto; gap: 3px; min-width: 0;
+  justify-items: start; text-align: left; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
+}
+.catalog-card:hover { background: var(--hover); border-color: var(--accent); }
+.catalog-card svg { width: 100%; height: 58px; background: #eae5d8; border-radius: 3px; }
+.catalog-card span { font-size: 11px; line-height: 1.25; font-weight: 600; }
+.catalog-card small, .catalog-empty, .prefab-library footer { font-size: 11px; color: var(--muted); }

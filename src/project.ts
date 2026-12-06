@@ -1,5 +1,5 @@
-import { bounds, center, corners, intersection, rotate, subtract, type Box, type Point } from './geometry'
-import { doorSwingPoints, prefabDefaults, prefabNames, validPrefab, type PrefabSettings, type PrefabType } from './prefab-model'
+import { bounds, center, corners, intersection, rotate, round, subtract, type Box, type Point } from './geometry'
+import { doorSwingPoints, prefabDefaults, prefabLabel, validPrefab, type PrefabSettings, type PrefabKey } from './prefab-model'
 
 export const grids = [1, 5, 10, 20, 50] as const
 export const kinds = ['rectangle', 'ellipse', 'line', 'polygon', 'wall', 'text', 'measure', 'image', 'prefab'] as const
@@ -29,15 +29,30 @@ export const shapeNames: Record<Kind, string> = {
 export const newShape = (kind: Kind, box: Box, style: Partial<Style> = {}, extra: Partial<Shape> = {}): Shape => ({
   ...box, ...defaultStyle, ...style, id: uid(), kind, name: shapeNames[kind], rotation: 0, locked: false, ...extra,
 })
-export function newPrefab(type: PrefabType, origin: Point): Shape {
-  const { w, h, fill, settings } = prefabDefaults(type)
-  return newShape('prefab', { ...origin, w, h }, { fill }, { name: prefabNames[type], prefab: settings })
+export function newPrefab(type: PrefabKey, origin: Point): Shape {
+  const { w, h, fill, settings, strokeWidth } = prefabDefaults(type)
+  return newShape('prefab', { ...origin, w, h }, { fill, strokeWidth }, { name: prefabLabel(settings), prefab: settings })
 }
 export function fromPoints(kind: Kind, points: Point[], style: Partial<Style>, extra?: Partial<Shape>) {
   const box = bounds(points)
   return newShape(kind, box, style, {
     ...extra, points: points.map(p => ({ x: box.w ? (p.x - box.x) / box.w : 0, y: box.h ? (p.y - box.y) / box.h : 0 })),
   })
+}
+export const defaultWallThickness = 8
+export function wallGeometry(a: Point, b: Point, h: number) {
+  const dx = b.x - a.x, dy = b.y - a.y
+  const w = round(Math.hypot(dx, dy))
+  return {
+    x: round((a.x + b.x - w) / 2), y: round((a.y + b.y - h) / 2),
+    w, h, rotation: round(Math.atan2(dy, dx) * 180 / Math.PI),
+  }
+}
+export function newWall(a: Point, b: Point, thickness: number, style: Partial<Style> = {}, name = 'Wall'): Shape {
+  const { rotation, ...footprint } = wallGeometry(a, b, thickness)
+  return newShape('wall', footprint, {
+    fill: '#37423b', stroke: 'none', strokeWidth: 0, ...style,
+  }, { name, rotation })
 }
 export const localPoints = (shape: Shape): Point[] => (shape.points ?? [{ x: 0, y: 0 }, { x: 1, y: 1 }])
   .map(p => ({ x: shape.x + p.x * shape.w, y: shape.y + p.y * shape.h }))
@@ -126,7 +141,8 @@ export function parseProject(raw: string): Project {
     color(shape.fill) && color(shape.stroke) && positive(shape.strokeWidth) && opacity(shape.opacity) &&
     num(shape.rotation) && (shape.group === undefined || str(shape.group)) &&
     (shape.points === undefined || Array.isArray(shape.points) && shape.points.every(point)) &&
-    (!['line', 'wall', 'measure', 'polygon'].some(kind => kind === shape.kind) ||
+    (!(['line', 'measure', 'polygon'].some(kind => kind === shape.kind) ||
+      shape.kind === 'wall' && shape.points !== undefined) ||
       Array.isArray(shape.points) && shape.points.length >= (shape.kind === 'polygon' ? 3 : 2)) &&
     (shape.text === undefined || str(shape.text)) && (shape.fontSize === undefined || positive(shape.fontSize)) &&
     (shape.kind !== 'image' || imageSource(shape.src)) &&
@@ -144,5 +160,14 @@ export function parseProject(raw: string): Project {
     !value.layers.length || !value.layers.every(validLayer)) {
     throw Error('The project contains invalid layer, object, paint, or grid data.')
   }
-  return value as unknown as Project
+  const project = value as unknown as Project
+  return { ...project, layers: project.layers.map(layer => ({
+    ...layer, objects: layer.objects.map(shape => {
+      if (shape.kind !== 'wall' || shape.points?.length !== 2) return shape
+      const [a, b] = localPoints(shape).map(point => rotate(point, center(shape), shape.rotation))
+      const wall = { ...shape }
+      delete wall.points
+      return { ...wall, ...wallGeometry(a, b, shape.strokeWidth), fill: shape.stroke, stroke: 'none', strokeWidth: 0 }
+    }),
+  })) }
 }

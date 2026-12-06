@@ -18,9 +18,13 @@ Paint pieces are rectangles with independent fill and border styles. Applying a 
 
 `files.ts` validates JSON on open, manages browser storage, embeds raster images, and downloads files. SVG export serializes visible drawing layers with a tight padded view box. PNG export rasterizes that SVG within a 4096-pixel maximum edge. The Vite build generates a service worker cache manifest for its own app shell and assets. Relative asset paths support Pages project URLs and root deployments.
 
+## Rectangular walls
+
+New walls use the existing wall kind with a rectangular footprint, length on local X, and thickness on local Y. Draw gestures follow the centerline and convert the endpoints to a footprint and rotation. On import, legacy straight wall paths convert to filled rectangles using the original endpoints, stroke color, and stroke width. Original object IDs are retained. Legacy multi-segment paths keep their original rendering for compatibility.
+
 ## Prefabs
 
-The version 1 project format adds a `prefab` shape kind with validated, type-specific settings. Existing project files continue to load. Each prefab is a single shape, with a bounding box in centimeters and generated SVG parts. Geometry stays linked through editing, copying, saving, and export. `prefab-model.ts` stores defaults and door geometry. `prefab-drawing.tsx` renders the parts, using an SVG circular arc for door swings. Fit and export include the swing extrema beyond the door frame.
+The version 1 project format adds a `prefab` shape kind with validated, type-specific settings. Existing project files continue to load. Each prefab is a single shape, with a bounding box in centimeters and generated SVG parts. Geometry stays linked through editing, copying, saving, and export. `prefab-model.ts` stores defaults and door geometry. `prefab-drawing.tsx` renders the parts, using an SVG circular arc for door swings. Fit and export include the swing extrema beyond the door frame. The bathroom library adds stable fixture IDs backed by normalized rectangle, ellipse, polygon, and polyline descriptors in `fixture-catalog.ts`. `fixture-drawing.tsx` resolves them into the object’s centimeter dimensions. The library and the editor use the same drawing components.
 
 ## Assistant proposals
 

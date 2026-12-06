@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import {
-  ArrowDown, ArrowUp, Bath, Boxes, Check, ChevronDown, ChevronRight, CloudOff, DoorOpen, Download, Eye, EyeOff,
+  ArrowDown, ArrowUp, Boxes, Check, ChevronDown, ChevronRight, CloudOff, Download, Eye, EyeOff,
   FilePlus2, FolderOpen, Grid2X2, ImagePlus, Keyboard, Layers, LockKeyhole, Magnet, Maximize,
-  Minus, Moon, PanelsTopLeft, Plus, Redo2, Save, ShowerHead, Sun, Trash2, Undo2, UnlockKeyhole, Workflow, X,
+  Minus, Moon, Plus, Redo2, Save, Sun, Trash2, Undo2, UnlockKeyhole, Workflow, X,
 } from 'lucide-react'
 import { Canvas, centeredView, worldAt, type Size, type View } from './canvas'
 import { arrange, changeZ, cloneShapes, moveShapes, resizeShape, selectionBounds, type Handle } from './commands'
@@ -13,11 +13,12 @@ import {
   bounds, boxBetween, cellRange, center, clamp, contains, corners, distance, lengthLabel, round, snap, strokeCells, type Box, type Point,
 } from './geometry'
 import {
-  blankProject, defaultStyle, editShapes, editable, extractPaint, fromPoints, grids, makeLayer,
-  newPrefab, newShape, paintAt, parseProject, projectBounds, putPaint, record, redo, shapeBounds, startHistory,
+  blankProject, defaultStyle, defaultWallThickness, editShapes, editable, extractPaint, fromPoints, grids, makeLayer,
+  newPrefab, newShape, newWall, paintAt, parseProject, projectBounds, putPaint, record, redo, shapeBounds, startHistory,
   undo, updateLayer, uid, type Kind, type Paint, type Project, type Shape, type Style,
 } from './project'
-import { isWallPrefab, prefabNames, prefabTypes, type PrefabType } from './prefab-model'
+import { isWallPrefab, type PrefabKey } from './prefab-model'
+import { PrefabLibrary } from './prefab-library'
 import { reviewProposal, type ProposalReview } from './proposal'
 import { ProposalInput, ProposalPanel } from './proposal-ui'
 import { Field, IconButton, Inspector, NameField, tools, type Tool } from './ui'
@@ -33,7 +34,6 @@ type Gesture =
   | { type: 'cells'; start: Point; original: Project; range: CellSelection; pieces: Paint[] }
 
 const fallbackBox = { x: 0, y: 0, w: 250, h: 260 }
-const prefabIcons = { door: DoorOpen, window: PanelsTopLeft, vanity: Bath, shower: ShowerHead }
 const allowedDraw = ['rectangle', 'ellipse', 'wall', 'line', 'measure']
 const arrow: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
@@ -44,7 +44,7 @@ const moved = <T extends Point>(item: T, delta: Point): T =>
   ({ ...item, x: round(item.x + delta.x), y: round(item.y + delta.y) })
 
 function toolStyle(tool: Tool, style: Style): Style {
-  if (tool === 'wall') return { ...style, fill: 'none', stroke: '#37423b', strokeWidth: 8 }
+  if (tool === 'wall') return { ...style, fill: '#37423b', stroke: 'none', strokeWidth: 0 }
   if (tool === 'measure') return { ...style, fill: 'none', stroke: '#84603b', strokeWidth: 0.65 }
   if (tool === 'text') return { ...style, fill: '#37423b', stroke: 'none', strokeWidth: 0 }
   return style
@@ -79,6 +79,8 @@ export default function App() {
       ?? initial.project.layers.find(editable)?.id ?? initial.project.layers[0].id)
   const active = project.layers.find(layer => layer.id === activeId) ?? project.layers[0]
   const [placingPrefab, setPlacingPrefab] = useState<Shape>()
+  const [prefabLibraryOpen, setPrefabLibraryOpen] = useState(false)
+  const [wallThickness, setWallThickness] = useState(defaultWallThickness)
   const [tool, setTool] = useState<Tool>('select')
   const [styles, setStyles] = useState<Partial<Record<Tool, Style>>>({})
   const [paintBorder, setPaintBorder] = useState(false)
@@ -94,7 +96,7 @@ export default function App() {
   const [polygon, setPolygon] = useState<Point[]>([])
   const [space, setSpace] = useState(false)
   const [panning, setPanning] = useState(false)
-  const [menu, setMenu] = useState<'project' | 'export' | 'help' | 'prefabs'>()
+  const [menu, setMenu] = useState<'project' | 'export' | 'help'>()
   const [showLayers, setShowLayers] = useState(true)
   const [calibrate, setCalibrate] = useState<string>()
   const [calibration, setCalibration] = useState<{ id: string; measured: number; start: Point }>()
@@ -236,7 +238,8 @@ export default function App() {
       setPlacingPrefab(undefined); setDraft(undefined)
     }
   }
-  function choosePrefab(type: PrefabType) {
+  function choosePrefab(type: PrefabKey) {
+    setPrefabLibraryOpen(false)
     cancel()
     setTool('select')
     setPlacingPrefab(newPrefab(type, { x: 0, y: 0 }))
@@ -359,7 +362,7 @@ export default function App() {
     const target = event.target
     if (target instanceof HTMLElement && (target.matches('input, textarea, select') ||
       target.isContentEditable || target.closest('[role=dialog]'))) return
-    if (snapDraft !== undefined || proposalOpen || calibration || saveAs || layerDelete || openConfirm) return
+    if (prefabLibraryOpen || snapDraft !== undefined || proposalOpen || calibration || saveAs || layerDelete || openConfirm) return
     if (proposal) {
       if (event.key === 'Escape') endProposal('discard')
       return
@@ -507,6 +510,7 @@ export default function App() {
   function drawing(start: Point, end: Point, shift: boolean) {
     const point = shift ? constrained(start, end, tool) : end
     if (distance(start, point) < 0.05) return undefined
+    if (tool === 'wall') return newWall(start, point, wallThickness, shownToolStyle)
     const box = boxBetween(start, point)
     if (tool === 'rectangle' || tool === 'ellipse') {
       if (box.w < 0.05 || box.h < 0.05) return undefined
@@ -685,18 +689,8 @@ export default function App() {
       </span>
       <div className="top-spacer" />
       <div className="top-actions">
-        <div className="menu-anchor">
-          <button className="top-button prefab-trigger" aria-label="Prefabs" aria-expanded={menu === 'prefabs'}
-            onClick={() => toggleMenu('prefabs')}><Boxes size={16} /><span>Prefabs</span><ChevronDown size={13} /></button>
-          {menu === 'prefabs' && <div className="dropdown right-menu">
-            {prefabTypes.map(type => {
-              const Icon = prefabIcons[type]
-              return <button key={type} onClick={() => menuAction(() => choosePrefab(type))}>
-                <Icon size={15} />{prefabNames[type]}
-              </button>
-            })}
-          </div>}
-        </div>
+        <button type="button" className="top-button prefab-trigger" aria-label="Prefabs" aria-haspopup="dialog"
+          onClick={() => menuAction(() => setPrefabLibraryOpen(true))}><Boxes size={16} /><span>Prefabs</span><ChevronDown size={13} /></button>
         <IconButton label="Undo" shortcut="Ctrl Z" disabled={!history.past.length} onClick={() => historyStep(false)}><Undo2 size={17} /></IconButton>
         <IconButton label="Redo" shortcut="Ctrl Shift Z" disabled={!history.future.length} onClick={() => historyStep(true)}><Redo2 size={17} /></IconButton>
         <div className="top-divider" />
@@ -806,7 +800,7 @@ export default function App() {
           </>}
         </section>
         <Inspector key={selected.length === 1 ? selected[0].id : tool} selected={selected} layer={active}
-          range={liveRange?.box} style={shownToolStyle} tool={tool} paintBorder={paintBorder} onPaintBorder={setPaintBorder}
+          range={liveRange?.box} style={shownToolStyle} tool={tool} wallThickness={wallThickness} onWallThickness={setWallThickness} paintBorder={paintBorder} onPaintBorder={setPaintBorder}
           onStyle={patch => {
             if (selected.length === 1) commit(editShapes(project, selection, s => ({ ...s, ...patch })))
             else setStyles(current => ({ ...current, [styleKey]: { ...shownToolStyle, ...patch } }))
@@ -845,6 +839,7 @@ export default function App() {
     <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" data-testid="image-file" hidden onChange={e => {
       const file = e.target.files?.[0]; if (file) void openImage(file); e.target.value = ''
     }} />
+    {prefabLibraryOpen && <PrefabLibrary onChoose={choosePrefab} onClose={() => setPrefabLibraryOpen(false)} />}
     {snapDraft !== undefined && <Modal title="Set snap increment" close={() => setSnapDraft(undefined)} submit={() => {
       const snap = Number(snapDraft)
       if (!Number.isFinite(snap) || snap < 0.0001 || snap > Number.MAX_SAFE_INTEGER) return

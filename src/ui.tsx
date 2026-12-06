@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { areaLabel, lengthLabel, polygonArea, round, type Box } from './geometry'
 import { editable, localPoints, shapeNames, type Layer, type Shape, type Style } from './project'
-import { isWallPrefab, prefabNames, type PrefabSettings } from './prefab-model'
+import { isWallPrefab, prefabLabel, type PrefabSettings } from './prefab-model'
 
 export const tools = [
   { id: 'select', name: 'Select', key: 'V', Icon: MousePointer2 },
@@ -79,7 +79,7 @@ export function ColorField({ label, value, onChange, disabled }: {
 }
 export type InspectorProps = {
   selected: Shape[]; layer?: Layer; range?: Box; style: Style
-  tool: Tool; paintBorder: boolean; onPaintBorder: (next: boolean) => void
+  tool: Tool; wallThickness: number; onWallThickness: (next: number) => void; paintBorder: boolean; onPaintBorder: (next: boolean) => void
   onStyle: (patch: Partial<Style>) => void; onShape: (patch: Partial<Shape>) => void
   onLock: () => void; onCalibrate: () => void
   onPaint: () => void; onConvert: () => void; onDelete: () => void
@@ -127,13 +127,14 @@ function PrefabFields({ settings, disabled, onChange }: {
 export function Inspector(p: InspectorProps) {
   const shape = p.selected.length === 1 ? p.selected[0] : undefined
   const disabled = !!shape?.locked
+  const rectangularWall = shape?.kind === 'wall' && !shape.points
   const style = shape ?? p.style
   const brush = p.tool === 'paint' || p.tool === 'range'
   const area = shape?.kind === 'polygon' ? polygonArea(localPoints(shape)) :
     shape?.kind === 'rectangle' ? shape.w * shape.h :
       shape?.kind === 'ellipse' ? Math.PI * shape.w * shape.h / 4 : undefined
   return <section className="inspector">
-    <header className="panel-heading"><span>Properties</span>{shape && <span className="subtle">{shape.prefab ? prefabNames[shape.prefab.type] : shapeNames[shape.kind]}</span>}</header>
+    <header className="panel-heading"><span>Properties</span>{shape && <span className="subtle">{shape.prefab ? prefabLabel(shape.prefab) : shapeNames[shape.kind]}</span>}</header>
     {shape ? <div className="panel-content">
       <div className="object-name"><NameField label="Object name" value={shape.name} disabled={disabled}
         onCommit={name => p.onShape({ name })} />
@@ -143,12 +144,12 @@ export function Inspector(p: InspectorProps) {
       <div className="field-grid">
         <Field label="X position" value={shape.x} suffix="cm" disabled={disabled} onCommit={x => p.onShape({ x })} />
         <Field label="Y position" value={shape.y} suffix="cm" disabled={disabled} onCommit={y => p.onShape({ y })} />
-        <Field label={isWallPrefab(shape.prefab) ? 'Opening width' : 'Width'} value={shape.w} min={shape.prefab ? 0.1 : 0} suffix="cm" disabled={disabled} onCommit={w => p.onShape({ w })} />
-        <Field label={shape.prefab ? 'Depth' : 'Height'} value={shape.h} min={shape.prefab ? 0.1 : 0} suffix="cm" disabled={disabled} onCommit={h => p.onShape({ h })} />
+        <Field label={rectangularWall ? 'Length' : isWallPrefab(shape.prefab) ? 'Opening width' : 'Width'} value={shape.w} min={shape.prefab || rectangularWall ? 0.1 : 0} suffix="cm" disabled={disabled} onCommit={w => p.onShape({ w })} />
+        <Field label={rectangularWall ? 'Thickness' : shape.prefab ? 'Depth' : 'Height'} value={shape.h} min={shape.prefab || rectangularWall ? 0.1 : 0} suffix="cm" disabled={disabled} onCommit={h => p.onShape({ h })} />
         <Field label="Rotation" value={shape.rotation} suffix="°" disabled={disabled} onCommit={rotation => p.onShape({ rotation })} />
         <Field label="Opacity" value={shape.opacity * 100} min={0} max={100} suffix="%" disabled={disabled} onCommit={n => p.onShape({ opacity: n / 100 })} />
       </div>
-      {shape.prefab && <><h3>{prefabNames[shape.prefab.type]} settings</h3>
+      {shape.prefab && shape.prefab.type !== 'fixture' && <><h3>{prefabLabel(shape.prefab)} settings</h3>
         <div className="field-grid">
           <PrefabFields settings={shape.prefab} disabled={disabled} onChange={prefab => p.onShape({ prefab })} />
         </div>
@@ -179,6 +180,8 @@ export function Inspector(p: InspectorProps) {
     {shape?.kind !== 'image' && p.selected.length < 2 && <div className="panel-content style-block">
       <h3>{shape ? 'Appearance' : brush ? 'Paint style' : 'Drawing style'}</h3>
       <div className="field-grid">
+        {!shape && p.tool === 'wall' && <Field label="Wall thickness" value={p.wallThickness} min={0.1}
+          suffix="cm" onCommit={p.onWallThickness} />}
         <ColorField label="Fill" value={style.fill} disabled={disabled} onChange={fill => p.onStyle({ fill })} />
         <ColorField label={brush ? 'Border color' : 'Stroke'} value={style.stroke} disabled={disabled} onChange={stroke => p.onStyle({ stroke })} />
         <Field label={brush ? 'Border width' : 'Stroke width'} value={style.strokeWidth} min={0} suffix="cm"

@@ -16,7 +16,7 @@ Open the URL printed by Vite. For the production build, run `npm run build` and 
 ## Edit a plan
 
 1. Use the project menu to open a blank plan, reopen the bathroom, or import a JSON project file.
-2. Select **Construction** and choose **Wall**. Drag between grid intersections. The grid is 10 cm initially. Click the centimeter value beside the magnet in the canvas toolbar to set a separate snap increment, such as 2.5 cm. Click the magnet to toggle snapping or hold **Alt** while drawing to bypass it.
+2. Select **Construction** and choose **Wall**. Set **Wall thickness** in the drawing properties and drag along the wall centerline. Select the finished rectangle to edit its length and thickness. The grid is 10 cm initially. Click the centimeter value beside the magnet in the canvas toolbar to set a separate snap increment, such as 2.5 cm. Click the magnet to toggle snapping or hold **Alt** while drawing to bypass it.
 3. Draw a rectangle on **Furniture and objects**. Switch to **Select**, click it, and enter `73.5` and `42` in **Width** and **Height**. Drag the object to move it. Use the middle handles on the left or right to change width, or the top or bottom to change height. Corner handles resize both dimensions, and the round handle rotates the shape.
 4. Select **Floor surfaces** and choose **Paint cells**. Use **Select cells** to paint a rectangular range, clear it, move it, copy it, or convert its paint to objects. Hold **Shift** to start a fresh range inside the existing range.
 5. Drag with **Measure distance** to make a persistent annotation. Draw and select a polygon or rectangle to see its area. Add vertices by clicking, then close the polygon by clicking its starting point or pressing **Enter**.
@@ -28,7 +28,7 @@ The current project is recovered from browser storage. **Save project** download
 
 ## Add a door or fixture
 
-Choose **Prefabs** in the top bar and select **Door**, **Window**, **Vanity**, or **Shower**. Click on the canvas to place the object on the active layer. For a door or window, click the opening's left end at the wall centerline. For a vanity or shower, click its top-left corner.
+Choose **Prefabs** in the top bar to browse or search 111 bathroom items. The [bathroom prefab catalog](docs/BATHROOM_PREFABS.md) lists every option and its starting dimensions. Click on the canvas to place the object on the active layer. For a door or window, click the opening's left end at the wall centerline. For a vanity or shower, click its top-left corner.
 
 With the object selected, use **Properties** to set exact dimensions and rotation and edit its prefab settings. A door's opening width controls both the leaf length and the radius of the circular swing. Set the hinge side, swing direction, and angle. A window has a configurable number of panes. A vanity supports zero, one, or two basins. A shower has drain and screen options. Each prefab moves, resizes, and rotates as a single object.
 

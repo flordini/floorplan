@@ -8,11 +8,11 @@ The workspace has horizontal and vertical rulers, a draw toolbar, layer controls
 
 Brush and eraser operate on the active layer at the current grid interval. Rectangular ranges support style application, deletion, movement, clipboard commands, and conversion into rectangle objects. Changing the display grid preserves existing paint bounds.
 
-Vector tools include rectangles, ellipses, lines, polygons, walls, labels, and persistent distance dimensions. Vector editing supports exact centimeter values, mouse handles, rotation, nudging, duplication, grouping, locking, within-layer z-order, alignment, and distribution. Edge midpoint handles resize along one local axis and hold the opposite edge fixed. Reference images use proportional corner handles. The inspector reports rectangle, ellipse, and polygon areas. Distance annotations store their endpoints as geometry.
+Vector tools include rectangles, ellipses, lines, polygons, walls, labels, and persistent distance dimensions. Vector editing supports exact centimeter values, mouse handles, rotation, nudging, duplication, grouping, locking, within-layer z-order, alignment, and distribution. Edge midpoint handles resize along one local axis and hold the opposite edge fixed. Reference images use proportional corner handles. The inspector reports rectangle, ellipse, and polygon areas. Distance annotations store their endpoints as geometry. New walls are filled rectangles defined by centerline endpoints and a physical thickness. The inspector exposes wall length and thickness as independent dimensions.
 
 ## Prefabs
 
-The Prefabs menu inserts configurable door, window, vanity, and shower objects. A prefab's parts share its translation, dimensions, rotation, layer, and document history. Door leaf and circular swing derive from the opening width, hinge side, swing direction, and angle. Doors and windows fit into a prepared wall gap. Windows support one to four panes, vanities support zero to two basins, and showers expose their drain location and front screen.
+The searchable Prefabs library inserts 111 bathroom fixtures and symbols, including configurable door, window, vanity, and shower objects. [Full bathroom prefab catalog](BATHROOM_PREFABS.md) A prefab's parts share its translation, dimensions, rotation, layer, and document history. Door leaf and circular swing derive from the opening width, hinge side, swing direction, and angle. Doors and windows fit into a prepared wall gap. Windows support one to four panes, vanities support zero to two basins, and showers expose their drain location and front screen.
 
 ## Layers and files
 

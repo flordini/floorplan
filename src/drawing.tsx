@@ -12,8 +12,11 @@ export function DrawingObject({ shape: s }: { shape: Shape }) {
     case 'prefab':
       drawing = <PrefabDrawing shape={s} />
       break
+    case 'wall':
     case 'rectangle':
-      drawing = <rect x={s.x} y={s.y} width={s.w} height={s.h} {...paint} />
+      drawing = s.kind === 'wall' && s.points
+        ? <polyline points={points.map(p => p.x + ',' + p.y).join(' ')} {...paint} fill="none" />
+        : <rect x={s.x} y={s.y} width={s.w} height={s.h} {...paint} />
       break
     case 'ellipse':
       drawing = <ellipse cx={pivot.x} cy={pivot.y} rx={s.w / 2} ry={s.h / 2} {...paint} />
@@ -52,9 +55,9 @@ export function DrawingObject({ shape: s }: { shape: Shape }) {
     }
     default:
       drawing = <polyline points={points.map(p => p.x + ',' + p.y).join(' ')} {...paint}
-        fill="none" strokeLinecap={s.kind === 'wall' ? 'butt' : 'round'} />
+        fill="none" strokeLinecap="round" />
   }
-  const line = ['line', 'wall', 'measure'].includes(s.kind)
+  const line = s.kind === 'line' || s.kind === 'measure' || s.kind === 'wall' && !!s.points
   return <g transform={`rotate(${s.rotation} ${pivot.x} ${pivot.y})`} opacity={s.opacity}>
     {line && <polyline points={points.map(p => p.x + ',' + p.y).join(' ')} fill="none" stroke="transparent"
       strokeWidth={Math.max(6, s.strokeWidth)} data-hit-area="true" />}

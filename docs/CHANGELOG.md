@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Added a searchable catalog of 111 bathroom prefabs, including tubs, enclosures, drains, showerheads, sanitaryware, accessories, and service symbols drawn from SVG primitives.
+- Made walls filled rectangles with independent length and thickness. Existing straight walls convert on load.
+
 ## 0.2.0
 
 - Added configurable door, window, vanity, and shower prefabs with linked parts and exact circular door swings.
