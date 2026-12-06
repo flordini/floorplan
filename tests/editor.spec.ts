@@ -260,3 +260,20 @@ test('sets a fractional snap increment independently of the display grid', async
   await expect(setting).toHaveText('2.5 cm')
   await expect(page.getByLabel('Grid resolution')).toHaveValue('20')
 })
+
+test('drags shape edge midpoints to resize one dimension at a time', async ({ page }) => {
+  await blank(page)
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  await drag(page, 40, 40, 120, 100)
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await clickAt(page, 80, 70)
+  const objects = async () => (await project(page)).layers.find(layer => layer.id === 'furniture')!.objects
+  await expect(page.locator('[data-handle="e"]')).toBeVisible()
+  await expect(page.locator('[data-handle="nw"]')).toBeVisible()
+  await drag(page, 120, 70, 140, 100)
+  expect((await objects())[0]).toMatchObject({ x: 40, y: 40, w: 100, h: 60 })
+  await drag(page, 90, 40, 120, 20)
+  expect((await objects())[0]).toMatchObject({ x: 40, y: 20, w: 100, h: 80 })
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect((await objects())[0]).toMatchObject({ x: 40, y: 40, w: 100, h: 60 })
+})

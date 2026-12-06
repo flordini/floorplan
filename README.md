@@ -17,7 +17,7 @@ Open the URL printed by Vite. For the production build, run `npm run build` and 
 
 1. Use the project menu to open a blank plan, reopen the bathroom, or import a JSON project file.
 2. Select **Construction** and choose **Wall**. Drag between grid intersections. The grid is 10 cm initially. Click the centimeter value beside the magnet in the canvas toolbar to set a separate snap increment, such as 2.5 cm. Click the magnet to toggle snapping or hold **Alt** while drawing to bypass it.
-3. Draw a rectangle on **Furniture and objects**. Switch to **Select**, click it, and enter `73.5` and `42` in **Width** and **Height**. Drag to move, use the corner or rotation handles, or enter exact values in **Properties**.
+3. Draw a rectangle on **Furniture and objects**. Switch to **Select**, click it, and enter `73.5` and `42` in **Width** and **Height**. Drag the object to move it. Use the middle handles on the left or right to change width, or the top or bottom to change height. Corner handles resize both dimensions, and the round handle rotates the shape.
 4. Select **Floor surfaces** and choose **Paint cells**. Use **Select cells** to paint a rectangular range, clear it, move it, copy it, or convert its paint to objects. Hold **Shift** to start a fresh range inside the existing range.
 5. Drag with **Measure distance** to make a persistent annotation. Draw and select a polygon or rectangle to see its area. Add vertices by clicking, then close the polygon by clicking its starting point or pressing **Enter**.
 6. Import a reference image from the project menu. Select **Calibrate scale**, drag between two known points, enter their distance in centimeters, then adjust opacity or lock the image.

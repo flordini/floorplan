@@ -8,7 +8,7 @@ The workspace has horizontal and vertical rulers, a draw toolbar, layer controls
 
 Brush and eraser operate on the active layer at the current grid interval. Rectangular ranges support style application, deletion, movement, clipboard commands, and conversion into rectangle objects. Changing the display grid preserves existing paint bounds.
 
-Vector tools include rectangles, ellipses, lines, polygons, walls, labels, and persistent distance dimensions. Vector editing supports exact centimeter values, mouse handles, rotation, nudging, duplication, grouping, locking, within-layer z-order, alignment, and distribution. The inspector reports rectangle, ellipse, and polygon areas. Distance annotations store their endpoints as geometry.
+Vector tools include rectangles, ellipses, lines, polygons, walls, labels, and persistent distance dimensions. Vector editing supports exact centimeter values, mouse handles, rotation, nudging, duplication, grouping, locking, within-layer z-order, alignment, and distribution. Edge midpoint handles resize along one local axis and hold the opposite edge fixed. Reference images use proportional corner handles. The inspector reports rectangle, ellipse, and polygon areas. Distance annotations store their endpoints as geometry.
 
 ## Layers and files
 

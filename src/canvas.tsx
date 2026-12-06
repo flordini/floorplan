@@ -1,5 +1,5 @@
 import type { PointerEventHandler, RefObject } from 'react'
-import { boxBetween, center, corners, lengthLabel, type Box, type Point } from './geometry'
+import { boxBetween, center, lengthLabel, type Box, type Point } from './geometry'
 import { resizeHandles } from './commands'
 import { DrawingLayers, DrawingObject } from './drawing'
 import type { Project, Shape } from './project'
@@ -9,6 +9,7 @@ import type { Tool } from './ui'
 export type View = { x: number; y: number; scale: number }
 export type Size = { w: number; h: number }
 const ruler = 25
+const resizeCursors = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'] as const
 export const viewBox = (view: View, size: Size): Box => ({
   x: -view.x / view.scale, y: -view.y / view.scale, w: size.w / view.scale, h: size.h / view.scale,
 })
@@ -119,8 +120,17 @@ export function Canvas(p: {
               <line x1={pivot.x} x2={pivot.x} y1={frame.y} y2={frame.y - 19 / view.scale} vectorEffect="non-scaling-stroke" />
               <circle cx={pivot.x} cy={frame.y - 22 / view.scale} r={handle * .62}
                 data-handle="rotate" className="rotation-handle" />
-              {corners(frame).map((pt, i) => <rect key={i} x={pt.x - handle / 2} y={pt.y - handle / 2}
-                width={handle} height={handle} vectorEffect="non-scaling-stroke" data-handle={resizeHandles[i]} />)}
+              {Object.entries(resizeHandles).map(([name, direction]) => {
+                const edge = !direction.x || !direction.y
+                const length = direction.x ? frame.h : frame.w
+                if (edge && (s.kind === 'image' || !s.w || !s.h || length < 2.5 * handle)) return null
+                const angle = Math.atan2(direction.y, direction.x) * 180 / Math.PI + s.rotation
+                const cursorIndex = ((Math.round(angle / 45) % 4) + 4) % 4
+                return <rect key={name} x={pivot.x + direction.x * frame.w / 2 - handle / 2}
+                  y={pivot.y + direction.y * frame.h / 2 - handle / 2}
+                  width={handle} height={handle} vectorEffect="non-scaling-stroke" data-handle={name}
+                  style={{ cursor: resizeCursors[cursorIndex] }} />
+              })}
             </>}
           </g>
         })}

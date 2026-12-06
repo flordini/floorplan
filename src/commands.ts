@@ -1,4 +1,4 @@
-import { bounds, center, corners, rotate, round, type Box, type Point } from './geometry'
+import { bounds, corners, rotate, round, snap, type Box, type Point } from './geometry'
 import { editShapes, editable, shapeBounds, uid, type Project, type Shape } from './project'
 
 export function moveShapes(project: Project, ids: string[], delta: Point) {
@@ -43,23 +43,44 @@ export function arrange(project: Project, shapes: Shape[], action: Arrange) {
     return { ...s, x: round(s.x + delta.x), y: round(s.y + delta.y) }
   })
 }
-export const resizeHandles = ['nw', 'ne', 'se', 'sw'] as const
-export type Handle = typeof resizeHandles[number]
+export const resizeHandles = {
+  nw: { x: -1, y: -1 }, n: { x: 0, y: -1 }, ne: { x: 1, y: -1 }, e: { x: 1, y: 0 },
+  se: { x: 1, y: 1 }, s: { x: 0, y: 1 }, sw: { x: -1, y: 1 }, w: { x: -1, y: 0 },
+} as const
+export type Handle = keyof typeof resizeHandles
 
-export function resizeShape(s: Shape, handle: Handle, delta: Point, proportional: boolean) {
-  const local = rotate(delta, { x: 0, y: 0 }, -s.rotation)
-  const west = handle.endsWith('w'), north = handle.startsWith('n')
-  let w = Math.max(0.1, s.w + local.x * (west ? -1 : 1))
-  let h = Math.max(0.1, s.h + local.y * (north ? -1 : 1))
-  if (proportional && s.w > 0 && s.h > 0) {
+export function resizeShape(s: Shape, handle: Handle, delta: Point, proportional: boolean, increment?: number) {
+  const direction = resizeHandles[handle]
+  const edge = !direction.x || !direction.y
+  const origin = { x: 0, y: 0 }
+  const drag = increment && !edge ? { x: snap(delta.x, increment), y: snap(delta.y, increment) } : delta
+  const local = rotate(drag, origin, -s.rotation)
+  const xDrag = edge && increment ? snap(local.x, increment) : round(local.x)
+  const yDrag = edge && increment ? snap(local.y, increment) : round(local.y)
+  if ((!direction.x || !xDrag) && (!direction.y || !yDrag)) return s
+
+  let w = direction.x ? Math.max(0.1, s.w + xDrag * direction.x) : s.w
+  let h = direction.y ? Math.max(0.1, s.h + yDrag * direction.y) : s.h
+  if (!edge && proportional && s.w > 0 && s.h > 0) {
     const scale = Math.max(w / s.w, h / s.h)
-    w = s.w * scale; h = s.h * scale
+    w = s.w * scale
+    h = s.h * scale
   }
-  const displacement = rotate({ x: (w - s.w) / 2 * (west ? -1 : 1),
-    y: (h - s.h) / 2 * (north ? -1 : 1) }, { x: 0, y: 0 }, s.rotation)
-  const pivot = center(s)
-  return { ...s, x: round(pivot.x + displacement.x - w / 2), y: round(pivot.y + displacement.y - h / 2),
-    w: round(w), h: round(h), ...(s.kind === 'text' ? { fontSize: round((s.fontSize ?? 8) * h / s.h) } : {}) }
+  if (w !== s.w) w = round(w)
+  if (h !== s.h) h = round(h)
+  if (w === s.w && h === s.h) return s
+
+  const halfWidthChange = (w - s.w) / 2
+  const halfHeightChange = (h - s.h) / 2
+  const displacement = rotate({ x: halfWidthChange * direction.x, y: halfHeightChange * direction.y }, origin, s.rotation)
+  const xShift = displacement.x - halfWidthChange
+  const yShift = displacement.y - halfHeightChange
+  return {
+    ...s, w, h,
+    x: round(xShift) ? round(s.x + xShift) : s.x,
+    y: round(yShift) ? round(s.y + yShift) : s.y,
+    ...(s.kind === 'text' && s.h > 0 && h !== s.h ? { fontSize: round((s.fontSize ?? 8) * h / s.h) } : {}),
+  }
 }
 export function changeZ(project: Project, ids: string[], front: boolean): Project {
   return { ...project, layers: project.layers.map(layer => {

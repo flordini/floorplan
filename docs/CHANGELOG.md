@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Added edge midpoint handles for resizing a shape along one axis, with snapping along the shape’s local axis.
+
 ## 0.1.1
 
 - Added a local review workflow for assistant-generated object geometry proposals. Review compares current and proposed geometry and commits an accepted batch as one undoable edit.

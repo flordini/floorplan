@@ -123,8 +123,6 @@ kbd { font-family: ui-monospace, Consolas, monospace; color: var(--muted); font-
 .selection .object-outline { fill: none; stroke-width: 1.4px; }
 .selection [data-handle] { fill: #fff9e9; pointer-events: all; stroke-width: 1.3px; }
 .selection [data-handle="rotate"] { cursor: grab; }
-.selection [data-handle="nw"], .selection [data-handle="se"] { cursor: nwse-resize; }
-.selection [data-handle="ne"], .selection [data-handle="sw"] { cursor: nesw-resize; }
 .cell-selection, .marquee { fill: #b7783928; stroke: #a76732; stroke-width: 1.4px; stroke-dasharray: 5 3; pointer-events: none; }
 .polygon-preview { fill: none; stroke: #a76732; stroke-dasharray: 5 3; stroke-width: 1.5px; }
 .polygon-point { fill: #a76732; }

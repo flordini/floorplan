@@ -523,13 +523,17 @@ export default function App() {
       if (Math.abs(delta.x) > Math.abs(delta.y)) delta.y = 0
       else delta.x = 0
     }
-    if (project.snapping && !event.altKey && g.type !== 'rotate') {
-      delta.x = snap(delta.x, project.snap); delta.y = snap(delta.y, project.snap)
+    const increment = project.snapping && !event.altKey ? project.snap : undefined
+    if (g.type === 'resize') {
+      const resized = resizeShape(g.shape, g.handle!, delta, event.shiftKey || g.shape.kind === 'image', increment)
+      updatePreview(resized !== g.shape ? editShapes(g.original, [g.shape.id], () => resized) : undefined)
+      return
+    }
+    if (increment && g.type === 'objects') {
+      delta.x = snap(delta.x, increment); delta.y = snap(delta.y, increment)
     }
     if (!delta.x && !delta.y) { updatePreview(); return }
     if (g.type === 'objects') updatePreview(moveShapes(g.original, g.ids, delta))
-    if (g.type === 'resize') updatePreview(editShapes(g.original, [g.shape.id],
-      shape => resizeShape(shape, g.handle!, delta, event.shiftKey || shape.kind === 'image')))
     if (g.type === 'rotate') {
       const pivot = center(g.shape)
       const angle = (p: Point) => Math.atan2(p.y - pivot.y, p.x - pivot.x)
